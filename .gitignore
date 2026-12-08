@@ -9,3 +9,8 @@ __pycache__/
 checkpoints/
 experiments/**/*.pt
 experiments/*.pt
+
+*.pt
+*.bin
+*.safetensors
+*.npy
