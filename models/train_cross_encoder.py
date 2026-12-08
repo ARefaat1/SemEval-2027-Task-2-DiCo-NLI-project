@@ -134,6 +134,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--lr", type=float, default=None)
     parser.add_argument("--max_len", type=int, default=None)
     parser.add_argument("--consistency_lambda", type=float, default=None)
+    parser.add_argument(
+        "--no_fp16",
+        action="store_true",
+        help="Disable fp16 mixed precision training and train in full fp32.",
+    )
     parser.add_argument("--eval_only", action="store_true", help="Evaluate checkpoint without training.")
     parser.add_argument("--eval_tracks", type=int, nargs="+", default=None, help="Tracks to evaluate in --eval_only mode.")
     parser.add_argument("--output_dir", type=str, required=True)
@@ -153,11 +158,14 @@ def parse_args() -> argparse.Namespace:
         "lr": 2e-5,
         "max_len": 128,
         "consistency_lambda": 0.0,
+        "fp16": True,
     }
     for key, default_val in defaults.items():
-        cli_val = getattr(args, key)
+        cli_val = getattr(args, key, None)
         if cli_val is None:
             setattr(args, key, cfg.get(key, default_val))
+    if args.no_fp16:
+        args.fp16 = False
 
     return args
 
@@ -168,15 +176,16 @@ def compute_symmetric_kl(
     rev_perm: torch.Tensor,
 ) -> torch.Tensor:
     """Compute symmetric KL divergence between P(y|x) and Rev(P(y|x_rev))."""
-    log_probs = F.log_softmax(logits.float(), dim=-1)
-    probs = log_probs.exp()
+    logits_f = logits.float()
+    log_probs = F.log_softmax(logits_f, dim=-1)
+    probs = F.softmax(logits_f, dim=-1)
 
     idx1 = pair_indices[:, 0]
     idx2 = pair_indices[:, 1]
 
-    p1 = probs[idx1]
+    p1 = probs[idx1].detach()
     lp1 = log_probs[idx1]
-    p2_rev = probs[idx2][:, rev_perm]
+    p2_rev = probs[idx2][:, rev_perm].detach()
     lp2_rev = log_probs[idx2][:, rev_perm]
 
     kl_12 = F.kl_div(lp2_rev, p1, reduction="batchmean")
@@ -292,13 +301,13 @@ def main() -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     best_ckpt_dir = output_dir / "best_checkpoint"
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    use_fp16 = device.type == "cuda"
+    use_fp16 = (device.type == "cuda") and bool(args.fp16)
 
     if args.eval_only:
         ckpt_dir = best_ckpt_dir if best_ckpt_dir.exists() else output_dir
         tokenizer = AutoTokenizer.from_pretrained(ckpt_dir)
         model = AutoModelForSequenceClassification.from_pretrained(ckpt_dir)
-        model.to(device)
+        model.float().to(device)
         eval_tracks = args.eval_tracks if args.eval_tracks else [args.track]
         for track in eval_tracks:
             evaluate_checkpoint(model, tokenizer, track, args, output_dir, device, use_fp16)
@@ -314,7 +323,7 @@ def main() -> None:
         num_labels=len(LABELS),
         id2label=ID2LABEL,
         label2id=LABEL2ID,
-    )
+    ).float()
 
     train_enc = tokenizer(
         train_df["text1"].tolist(),
@@ -350,9 +359,12 @@ def main() -> None:
         collate_fn=dev_collator,
     )
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    use_fp16 = device.type == "cuda"
     model.to(device)
+    print(
+        f"Training {args.model_name} on track {args.track} | device={device} "
+        f"fp16={use_fp16} batch_size={args.batch_size} lr={args.lr} "
+        f"epochs={args.epochs} consistency_lambda={args.consistency_lambda}"
+    )
     rev_perm_tensor = torch.tensor(REV_PERM, dtype=torch.long, device=device)
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
@@ -363,7 +375,7 @@ def main() -> None:
         num_warmup_steps=warmup_steps,
         num_training_steps=total_steps,
     )
-    scaler = torch.amp.GradScaler("cuda", enabled=use_fp16)
+    scaler = torch.amp.GradScaler("cuda") if use_fp16 else None
 
     best_hard_cons = -1.0
     best_probs: np.ndarray | None = None
@@ -385,9 +397,17 @@ def main() -> None:
                     )
                     loss = loss + args.consistency_lambda * kl_loss
 
-            scaler.scale(loss).backward()
-            scaler.step(optimizer)
-            scaler.update()
+            if use_fp16:
+                assert scaler is not None
+                scaler.scale(loss).backward()
+                scaler.unscale_(optimizer)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                scaler.step(optimizer)
+                scaler.update()
+            else:
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                optimizer.step()
             scheduler.step()
             total_loss += loss.item()
 

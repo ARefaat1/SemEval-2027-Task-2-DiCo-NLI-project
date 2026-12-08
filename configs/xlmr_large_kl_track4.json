@@ -6,6 +6,7 @@
   "batch_size": 8,
   "epochs": 4,
   "max_len": 128,
-  "seed": 42
+  "seed": 42,
+  "fp16": false
 }
 
