@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -233,6 +232,107 @@ def read_scores(scores_dir: Path) -> dict[str, float]:
     }
 
 
+def fit_and_report(
+    *,
+    model,
+    train_loader,
+    dev_loader,
+    optimizer,
+    scheduler,
+    device: torch.device,
+    epochs: int,
+    effective_lam: float,
+    dev_df: pd.DataFrame,
+    dev_path: Path,
+    out_dir: Path,
+    save_model: bool,
+) -> dict[str, float]:
+    """Train and score the final epoch's dev predictions only."""
+    from evaluation_functions.scorer import score_files
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    diagnostics_path = out_dir / "epoch_diagnostics.csv"
+    diagnostics = []
+    final_prediction_labels = None
+
+    for epoch in range(1, epochs + 1):
+        model.train()
+        total_loss = 0.0
+        batches = 0
+
+        for batch in train_loader:
+            optimizer.zero_grad(set_to_none=True)
+            model_inputs = {
+                key: value.to(device)
+                for key, value in batch["model_inputs"].items()
+            }
+            pair_indices = batch["pair_indices"].to(device)
+
+            outputs = model(**model_inputs)
+            loss = outputs.loss
+            if effective_lam > 0 and pair_indices.numel() > 0:
+                loss = loss + effective_lam * compute_consistency_loss(
+                    outputs.logits, pair_indices, REV_PERM
+                )
+
+            loss.backward()
+            optimizer.step()
+            scheduler.step()
+            total_loss += loss.item()
+            batches += 1
+
+        average_loss = total_loss / max(1, batches)
+        logits = predict_logits(model, dev_loader, device)
+        prediction_ids = torch.argmax(logits, dim=-1).tolist()
+        prediction_labels = [ID2LABEL[int(index)] for index in prediction_ids]
+
+        with tempfile.TemporaryDirectory() as temp_dir_for_epoch:
+            epoch_prediction_path = (
+                Path(temp_dir_for_epoch) / "dev_predictions.csv"
+            )
+            write_predictions(
+                epoch_prediction_path, dev_df["instance_id"], prediction_labels
+            )
+            report = score_files(
+                dev_path,
+                epoch_prediction_path,
+                output_dir=None,
+                write_outputs=False,
+            )
+            metrics = {
+                "weighted_f1": report.weighted_f1,
+                "macro_f1": report.classification.macro_f1,
+                "accuracy": report.classification.accuracy,
+                "soft_cons": report.soft_cons,
+                "hard_cons": report.hard_cons,
+            }
+
+        diagnostics.append({"epoch": epoch, "loss": average_loss, **metrics})
+        pd.DataFrame(diagnostics).to_csv(diagnostics_path, index=False)
+        final_prediction_labels = prediction_labels
+
+        print(
+            f"Epoch {epoch}/{epochs}: loss={average_loss:.4f} "
+            f"weighted_f1={metrics['weighted_f1']:.4f} "
+            f"soft_cons={metrics['soft_cons']:.4f} "
+            f"hard_cons={metrics['hard_cons']:.4f}"
+        )
+
+    assert final_prediction_labels is not None
+
+    final_prediction_path = out_dir / "final_epoch_dev_predictions.csv"
+    write_predictions(
+        final_prediction_path, dev_df["instance_id"], final_prediction_labels
+    )
+    write_predictions(
+        out_dir / "dev_predictions.csv", dev_df["instance_id"], final_prediction_labels
+    )
+    if save_model:
+        torch.save(model.state_dict(), out_dir / "model.pt")
+    run_official_scorer(dev_path, final_prediction_path, out_dir / "scores")
+    return read_scores(out_dir / "scores")
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Fine-tune DeBERTa on Track 1 of DiCo-NLI."
@@ -368,94 +468,20 @@ def main() -> None:
         num_training_steps=total_steps,
     )
 
-    out_dir.mkdir(parents=True, exist_ok=True)
-    if args.save_model:
-        best_model_path = out_dir / "model.pt"
-        temp_dir = None
-    else:
-        temp_dir = Path(tempfile.mkdtemp(prefix="dico_nli_"))
-        best_model_path = temp_dir / "best_model.pt"
-
-    from evaluation_functions.scorer import score_files
-
-    best_hard_cons = float("-inf")
-    best_pred_labels = None
-    best_metrics = None
-    best_epoch = 0
-
-    for epoch in range(1, args.epochs + 1):
-        model.train()
-        total_loss = 0.0
-        batches = 0
-
-        for batch in train_loader:
-            optimizer.zero_grad(set_to_none=True)
-            model_inputs = {
-                key: value.to(device)
-                for key, value in batch["model_inputs"].items()
-            }
-            pair_indices = batch["pair_indices"].to(device)
-
-            outputs = model(**model_inputs)
-            loss = outputs.loss
-            if effective_lam > 0 and pair_indices.numel() > 0:
-                loss = loss + effective_lam * compute_consistency_loss(
-                    outputs.logits, pair_indices, REV_PERM
-                )
-
-            loss.backward()
-            optimizer.step()
-            scheduler.step()
-            total_loss += loss.item()
-            batches += 1
-
-        average_loss = total_loss / max(1, batches)
-        logits = predict_logits(model, dev_loader, device)
-        prediction_ids = torch.argmax(logits, dim=-1).tolist()
-        prediction_labels = [ID2LABEL[int(index)] for index in prediction_ids]
-
-        with tempfile.TemporaryDirectory() as temp_dir_for_epoch:
-            epoch_prediction_path = (
-                Path(temp_dir_for_epoch) / "dev_predictions.csv"
-            )
-            write_predictions(
-                epoch_prediction_path, dev_df["instance_id"], prediction_labels
-            )
-            report = score_files(
-                dev_path,
-                epoch_prediction_path,
-                output_dir=None,
-                write_outputs=False,
-            )
-            metrics = {
-                "weighted_f1": report.weighted_f1,
-                "macro_f1": report.classification.macro_f1,
-                "accuracy": report.classification.accuracy,
-                "soft_cons": report.soft_cons,
-                "hard_cons": report.hard_cons,
-            }
-
-        print(
-            f"Epoch {epoch}/{args.epochs}: loss={average_loss:.4f} "
-            f"weighted_f1={metrics['weighted_f1']:.4f} "
-            f"soft_cons={metrics['soft_cons']:.4f} "
-            f"hard_cons={metrics['hard_cons']:.4f}"
-        )
-
-        if metrics["hard_cons"] > best_hard_cons:
-            best_hard_cons = metrics["hard_cons"]
-            best_pred_labels = prediction_labels
-            best_metrics = metrics
-            best_epoch = epoch
-            torch.save(model.state_dict(), best_model_path)
-
-    assert best_pred_labels is not None and best_metrics is not None
-
-    prediction_path = out_dir / "dev_predictions.csv"
-    write_predictions(prediction_path, dev_df["instance_id"], best_pred_labels)
-
-    run_official_scorer(dev_path, prediction_path, out_dir / "scores")
-    final_metrics = read_scores(out_dir / "scores")
+    final_metrics = fit_and_report(
+        model=model,
+        train_loader=train_loader,
+        dev_loader=dev_loader,
+        optimizer=optimizer,
+        scheduler=scheduler,
+        device=device,
+        epochs=args.epochs,
+        effective_lam=effective_lam,
+        dev_df=dev_df,
+        dev_path=dev_path,
+        out_dir=out_dir,
+        save_model=args.save_model,
+    )
 
     config = {
         "track": TRACK,
@@ -475,15 +501,16 @@ def main() -> None:
         "train_rows": len(train_df),
         "dev_rows": len(dev_df),
         "reverse_pairs": pair_count,
-        "best_epoch": best_epoch,
+        "reporting_rule": "final_epoch",
+        "final_epoch": args.epochs,
+        "final_epoch_predictions": str(
+            out_dir / "final_epoch_dev_predictions.csv"
+        ),
         "device": str(device),
         "save_model": args.save_model,
     }
     with (out_dir / "config.json").open("w", encoding="utf-8") as handle:
         json.dump(config, handle, indent=2)
-
-    if temp_dir is not None:
-        shutil.rmtree(temp_dir, ignore_errors=True)
 
     run_name = (
         f"deberta_{args.method}_{Path(args.model).name}"
@@ -492,6 +519,7 @@ def main() -> None:
     if args.method == "C":
         run_name += f"_lam{effective_lam:g}"
 
+    prediction_path = out_dir / "final_epoch_dev_predictions.csv"
     append_experiment_row(
         {
             "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -516,14 +544,14 @@ def main() -> None:
     )
 
     print(
-        f"Best epoch {best_epoch} | weighted_f1={final_metrics['weighted_f1']:.4f} "
+        f"Final epoch {args.epochs} | weighted_f1={final_metrics['weighted_f1']:.4f} "
         f"soft_cons={final_metrics['soft_cons']:.4f} "
         f"hard_cons={final_metrics['hard_cons']:.4f}"
     )
     print(f"Predictions: {prediction_path}")
     print(f"Scores: {out_dir / 'scores' / 'scores.json'}")
     if args.save_model:
-        print(f"Model: {best_model_path}")
+        print(f"Model: {out_dir / 'model.pt'}")
 
 
 if __name__ == "__main__":
