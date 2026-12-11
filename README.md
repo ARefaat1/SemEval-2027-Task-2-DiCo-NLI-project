@@ -323,6 +323,19 @@ display(pd.read_csv('experiments/experiment_log.csv'))
 `dev_predictions.csv` always has exactly `instance_id,label`, with no duplicate
 ids.
 
+## Naming convention
+
+New experiment names must be unique and follow:
+
+```text
+<method>_<model-short>_track<k>_seed<s>_lam<l>_lr<lr>_ep<e>_bs<b>_ml<m>
+```
+
+Example: `C_mdeberta_track1_seed42_lam1.0_lr2e-5_ep3_bs16_ml128`
+
+For methods without a consistency term, use `lam0`. Existing runs keep their
+current names; do not rename existing folders.
+
 ## Individual contributions
 
 | Name | Contribution |
