@@ -66,3 +66,12 @@ notebook's embedded experiment-log output.
 - Source: analysis/documentation_audit.md; README.md
 - Status: complete
 - Notes: Backfilled run records from repo files; added naming convention and decisions/limitations notes.
+
+## 2026-12-11  Track 1 method-C grid pre-registered (18 configs)
+- Type: planning
+- Run name: track1-C-grid
+- Settings: 18 trials; lam in [0.1, 0.5, 1.0]; lr in [1e-5, 2e-5, 3e-5]; epochs in [3, 5]; batch_size=16; seed=42; model=microsoft/mdeberta-v3-base; method=C; track=1
+- Result: pending; selection metric is dev weighted F1; also report dev soft consistency, dev hard consistency, dev macro F1, and dev accuracy; measured wall-clock TBD after G01
+- Source: configs/sweep_track1_grid.yaml; notebooks/grid_search_track1.ipynb
+- Status: planned
+- Notes: Dev only. Test labels are not used. No automatic winner promotion.
