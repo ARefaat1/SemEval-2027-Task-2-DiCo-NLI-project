@@ -2,23 +2,182 @@
 
 ## Project overview
 
-This repository is a small Track 1 (English) reproduction project with three
-entry points:
+This repository contains the Track 1 (English) work for SemEval-2027 Task 2,
+DiCo-NLI. The main completed experiment is an **18-run DeBERTa grid search**
+using Method C (both directions per reciprocal pair with a consistency loss).
 
-- `baselines/run_baseline.py`: CPU-only majority and TF-IDF pair baselines.
-- `models/train_deberta.py`: DeBERTa fine-tuning with three methods:
-  - **A**: one direction per reverse pair, no consistency term.
-  - **B**: both directions per reverse pair, no consistency term.
-  - **C**: both directions per reverse pair, with the paired consistency term.
-- `notebooks/DiCoNLI_DeBERTa_Colab.ipynb`: Colab notebook for DeBERTa
-  prototyping, per-epoch history, plots, and official scorer diagnostics.
+- **Task:** four-way directional natural-language inference with reciprocal
+  consistency.
+- **Model:** `microsoft/mdeberta-v3-base` cross-encoder, fp32.
+- **Search space:** λ ∈ {0.1, 0.5, 1.0} × learning rate ∈ {1e-5, 2e-5, 3e-5}
+  × epochs ∈ {3, 5}.
+- **Selection rule:** highest dev HardCons, then highest weighted F1, then
+  lowest dev loss.
 
-The official scorer in `evaluation_functions/`, the data in `final_data/` and
-`trial_data/`, and the starter kit in `starter_kit/` are read-only inputs.
+The full experiment write-up is in
+[`docs/experiments/grid_search_track1/EXPERIMENT_REPORT.md`](docs/experiments/grid_search_track1/EXPERIMENT_REPORT.md).
+The figure and artifact guide is in
+[`docs/experiments/grid_search_track1/RESULTS_AND_FIGURES.md`](docs/experiments/grid_search_track1/RESULTS_AND_FIGURES.md).
+
+## Task and labels
+
+Track 1 instances consist of two sentences (`text1`, `text2`) and one of four
+directional labels:
+
+| Label | Meaning |
+| :--- | :--- |
+| `EQUIVALENCE` | The sentences are equivalent |
+| `FORWARD_ENTAILMENT` | `text1` entails `text2` |
+| `BACKWARD_ENTAILMENT` | `text2` entails `text1` |
+| `NEGATIVE_OTHER` | Neither entailment direction holds |
+
+Evaluation covers both instance-level classification (weighted F1, macro F1,
+accuracy) and pair-level directional consistency (SoftCons, HardCons).
+Reciprocal pairs are linked by `reverse_pair_id`; forward and backward labels
+swap under reversal.
+
+## Headline results
+
+All rows use seed 42, batch size 16 groups, and maximum sequence length 128.
+
+| Role | Configuration | Best epoch | Dev loss | Weighted F1 | Macro F1 | Accuracy | SoftCons | HardCons |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Best dev HardCons** | λ=0.1, lr=3e-5, 5 epochs | 2 | 0.626057 | 0.775254 | 0.744326 | 0.784848 | 0.924188 | **0.841155** |
+| **Best weighted F1** | λ=1.0, lr=3e-5, 5 epochs | 5 | **0.603821** | **0.818761** | **0.794970** | **0.819697** | 0.888087 | 0.837545 |
+
+The grid's ranking rule places the first configuration highest because it has the
+best dev HardCons. The second configuration is the best on weighted F1, macro F1,
+accuracy, and dev loss, but is 0.003610 lower on HardCons and 0.036101 lower on
+SoftCons. The two are different operating points; neither dominates the other on
+every metric.
+
+## Dataset
+
+| Split | Rows | Source |
+| :--- | ---: | :--- |
+| Train | 3,042 | `final_data/train/dico_nli_train_track1_reference.csv` |
+| Dev | 660 | `final_data/dev/dico_nli_dev_track1_reference.csv` |
+
+| Label | Train | Dev |
+| :--- | ---: | ---: |
+| `FORWARD_ENTAILMENT` | 881 | 190 |
+| `BACKWARD_ENTAILMENT` | 881 | 190 |
+| `EQUIVALENCE` | 802 | 174 |
+| `NEGATIVE_OTHER` | 478 | 106 |
+
+There are 1,282 reciprocal training pairs (2,564 rows) and 277 dev pairs
+(554 rows). The remaining 478 train rows and 106 dev rows have no reverse ID and
+are treated as unpaired. Under Method C this yields 1,760 training groups,
+110 training batches, and 21 dev batches.
+
+Preprocessing uses joint tokenization of `text1` and `text2` with
+`max_length=128`, truncation, and dynamic padding. `reverse_pair_id` is used
+only for grouping and is never a model feature.
+
+## Method
+
+The model is a `microsoft/mdeberta-v3-base` cross-encoder with a four-way
+classification head (278,812,420 parameters as reported by the reference
+notebook for the same backbone and head). Method C keeps both directions of each
+reciprocal pair in the same group and minimizes:
+
+```text
+L = CE(logits, labels) + λ · mean_over_pairs( Σ_k ( p_x[k] − p_rev[π(k)] )² )
+```
+
+where `π` swaps `FORWARD_ENTAILMENT` and `BACKWARD_ENTAILMENT` and leaves
+`EQUIVALENCE` and `NEGATIVE_OTHER` unchanged.
+
+Fixed optimization settings across all 18 runs:
+
+| Setting | Value |
+| :--- | :--- |
+| Optimizer | AdamW |
+| Schedule | Linear warmup (ratio 0.1), linear decay |
+| Weight decay | 1e-5 |
+| Gradient clipping | 1.0 |
+| Gradient accumulation | 1 |
+| Batch size | 16 groups |
+| Eval batch size | 32 |
+| Max length | 128 |
+| Precision | fp32 |
+| Early-stopping patience | 5 |
+| Seed | 42 |
+
+The best checkpoint within each run is selected by dev HardCons using a strict
+improvement rule: the first epoch attaining the maximum is retained. No run
+stopped early; all completed their assigned 3 or 5 epochs.
+
+## Grid-search results
+
+The full 18-row table is in
+[`results/all_runs_results.csv`](docs/experiments/grid_search_track1/results/all_runs_results.csv);
+the report contains the complete ranked table and per-epoch trajectories.
+
+Top five runs:
+
+| Rank | λ | LR | Epochs | Best ep. | Weighted F1 | HardCons |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.1 | 3e-5 | 5 | 2 | 0.775254 | 0.841155 |
+| 2 | 1.0 | 3e-5 | 5 | 5 | 0.818761 | 0.837545 |
+| 3 | 0.5 | 3e-5 | 5 | 2 | 0.767143 | 0.837545 |
+| 4 | 0.5 | 2e-5 | 5 | 3 | 0.779660 | 0.830325 |
+| 5 | 0.5 | 3e-5 | 3 | 2 | 0.772309 | 0.826715 |
+
+Key patterns:
+
+- **Learning rate dominates.** Mean HardCons is 0.7690 at 1e-5, 0.8183 at
+  2e-5, and 0.8303 at 3e-5. Mean weighted F1 is 0.6567, 0.7620, and 0.7782.
+- **Five epochs beat three.** Mean HardCons is 0.7850 for 3 epochs and 0.8267
+  for 5; mean weighted F1 is 0.7017 vs 0.7629.
+- **λ has a small marginal effect.** Mean HardCons is 0.8039, 0.8075, and
+  0.8063 for λ=0.1, 0.5, and 1.0. The interaction with learning rate and
+  schedule matters more than λ alone.
+- **HardCons and F1 trade off.** The winner by HardCons is not the winner by
+  weighted F1, and a strict checkpoint rule can retain an earlier epoch whose
+  later epochs have higher F1 at the same printed HardCons.
+
+![Grid comparison](docs/experiments/grid_search_track1/figures/fig01_grid_search_comparison.png)
+
+![Top-three learning curves](docs/experiments/grid_search_track1/figures/fig02_top_runs_learning_curves.png)
+
+More figures, including HardCons heatmaps, the top-ten comparison, and the
+sensitivity plot, are in
+[`RESULTS_AND_FIGURES.md`](docs/experiments/grid_search_track1/RESULTS_AND_FIGURES.md).
+
+## Per-class analysis (reference run, not the grid winner)
+
+The grid notebook's final analysis cell failed with `KeyError: 'label'` before
+it could save the winner's confusion matrix and per-class metrics. The only
+saved per-class artifacts belong to the earlier single run
+`deberta_C_track1_seed42_lam1`, whose configuration is identical to grid run
+**#16** (λ=1.0, lr=2e-5, 5 epochs). Its metrics match grid run #16 at the
+retained epoch 3 exactly. **These are not the winner's metrics.**
+
+| Label | Support | Precision | Recall | F1 |
+| :--- | ---: | ---: | ---: | ---: |
+| `EQUIVALENCE` | 174 | 0.773256 | 0.764368 | 0.768786 |
+| `FORWARD_ENTAILMENT` | 190 | 0.830097 | 0.900000 | 0.863636 |
+| `BACKWARD_ENTAILMENT` | 190 | 0.790476 | 0.873684 | 0.830000 |
+| `NEGATIVE_OTHER` | 106 | 0.597222 | 0.405660 | 0.483146 |
+
+The main weakness is `NEGATIVE_OTHER`; forward and backward entailment are
+strong. The full confusion matrix and consistency diagnostics are in the
+report. The winner's per-class breakdown is documented as unavailable rather
+than reconstructed.
+
+## Baselines
+
+Track 1 dev results for seed 42:
+
+| System | Weighted F1 | Macro F1 | Accuracy | SoftCons | HardCons |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `majority` | 0.128699 | 0.111765 | 0.287879 | 0.000000 | 0.000000 |
+| `tfidf_pair_lr` | 0.549495 | 0.525982 | 0.554545 | 0.833935 | 0.577617 |
+| Best grid HardCons | 0.775254 | 0.744326 | 0.784848 | 0.924188 | 0.841155 |
+| Best grid weighted F1 | 0.818761 | 0.794970 | 0.819697 | 0.888087 | 0.837545 |
 
 ## Environment setup (local, PowerShell)
-
-Create and activate a virtual environment, then install the pinned packages:
 
 ```powershell
 py -3.11 -m venv .venv
@@ -27,28 +186,34 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-Install PyTorch separately with the build that matches your machine. For a
-CUDA 12.1 machine:
+Install the PyTorch build that matches the machine. For CUDA 12.1:
 
 ```powershell
 python -m pip install torch==2.4.1 --index-url https://download.pytorch.org/whl/cu121
 ```
 
-For CPU-only DeBERTa smoke tests, use the default PyPI CPU wheel instead:
+For CPU-only smoke tests:
 
 ```powershell
 python -m pip install torch==2.4.1
 ```
 
-`mDeBERTa-v3` also needs `sentencepiece`:
+`mDeBERTa-v3` also requires `sentencepiece`:
 
 ```powershell
 python -m pip install sentencepiece==0.2.0
 ```
 
-## Reproducing the baseline (local)
+The recorded grid run used a Google Colab Tesla T4 with PyTorch 2.14.1+cu130
+and fp32. The declared Colab pins were `transformers==4.48.3`,
+`sentencepiece==0.2.0`, and `seaborn>=0.13`; the `sentencepiece` wheel failed to
+build on the first attempt, after which the notebook used the documented
+fallback install. See
+[`results/environment.txt`](docs/experiments/grid_search_track1/results/environment.txt).
 
-Run from the repository root:
+## Reproducing the experiments
+
+### 1. Baselines
 
 ```powershell
 python -m baselines.run_baseline --seed 42
@@ -59,269 +224,105 @@ This writes:
 - `experiments/baselines/majority_seed42/dev_predictions.csv` + `scores/`
 - `experiments/baselines/tfidf_pair_lr_seed42/dev_predictions.csv` + `scores/`
 
-Expected Track 1 dev results (seed 42):
+### 2. Single DeBERTa run
 
-| System | Weighted F1 | SoftCons | HardCons | Macro F1 | Accuracy |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| `majority` | 0.1287 | 0.0000 | 0.0000 | 0.1118 | 0.2879 |
-| `tfidf_pair_lr` | 0.5495 | 0.8339 | 0.5776 | 0.5260 | 0.5545 |
+Use `notebooks/DiCoNLI_DeBERTa_Colab.ipynb` for the interactive version, or the
+CLI:
 
-## Track 1 DeBERTa results (method C, seed 42)
-
-Latest successful notebook run: `deberta_C_track1_seed42_lam1` on an NVIDIA Tesla
-T4 (`torch 2.14.1+cu130`, fp32). It fine-tuned `microsoft/mdeberta-v3-base`
-(278,812,420 parameters) with method **C** (both directions per reciprocal pair
-plus the consistency term), `lam=1.0`, `seed=42`, 5 epochs, `lr=2e-5`,
-`batch_size=16`, `max_length=128`, `warmup_ratio=0.1`, and
-`early_stopping_patience=5`.
-
-The training set had 3,042 rows (881 FORWARD_ENTAILMENT, 881
-BACKWARD_ENTAILMENT, 802 EQUIVALENCE, 478 NEGATIVE_OTHER) and the dev set had
-660 rows (190 / 190 / 174 / 106). Reverse-pair coverage was 2,564 training rows
-(1,282 reciprocal pairs) and 554 dev rows (277 reversible pairs), producing
-1,760 training groups, 110 training batches, and 21 dev batches.
-
-### Run summary (best checkpoint)
-
-The notebook selects the checkpoint by dev HardCons. The best epoch was epoch 3.
-
-| Metric | Value |
-| :--- | ---: |
-| Best epoch | 3 |
-| Weighted F1 | 0.7678 |
-| Macro F1 | 0.7364 |
-| Accuracy | 0.7773 |
-| SoftCons | 0.8845 |
-| HardCons | 0.8231 |
-| Dev loss | 0.6447 |
-
-### Per-epoch history
-
-| Epoch | Train loss | Dev loss | Weighted F1 | Macro F1 | Accuracy | SoftCons | HardCons |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 1.3283 | 1.0967 | 0.5483 | 0.4900 | 0.6030 | 0.7184 | 0.5921 |
-| 2 | 0.8998 | 0.7169 | 0.7154 | 0.6774 | 0.7273 | 0.8989 | 0.7834 |
-| 3 | 0.5762 | 0.6447 | 0.7678 | 0.7364 | 0.7773 | 0.8845 | 0.8231 |
-| 4 | 0.4451 | 0.6127 | 0.7869 | 0.7626 | 0.7864 | 0.8736 | 0.8051 |
-| 5 | 0.3608 | 0.6045 | 0.8010 | 0.7765 | 0.8015 | 0.8736 | 0.8195 |
-
-### Per-label metrics (best checkpoint, epoch 3)
-
-| Label | Support | Precision | Recall | F1 |
-| :--- | ---: | ---: | ---: | ---: |
-| EQUIVALENCE | 174 | 0.7733 | 0.7644 | 0.7688 |
-| FORWARD_ENTAILMENT | 190 | 0.8301 | 0.9000 | 0.8636 |
-| BACKWARD_ENTAILMENT | 190 | 0.7905 | 0.8737 | 0.8300 |
-| NEGATIVE_OTHER | 106 | 0.5972 | 0.4057 | 0.4831 |
-
-### Consistency diagnostics (best checkpoint)
-
-| Quantity | Count | Rate |
-| :--- | ---: | ---: |
-| Reversible dev pairs | 277 | — |
-| Soft-consistent pairs | 245 | 0.8845 |
-| Hard-correct pairs | 228 | 0.8231 |
-
-![Training and validation curves](docs/images/training_curves.png)
-
-![Dev confusion matrix (best checkpoint)](docs/images/confusion_matrix.png)
-
-### Comparison with baselines
-
-| System | Weighted F1 | Macro F1 | Accuracy | SoftCons | HardCons |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| `majority` | 0.1287 | 0.1118 | 0.2879 | 0.0000 | 0.0000 |
-| `tfidf_pair_lr` | 0.5495 | 0.5260 | 0.5545 | 0.8339 | 0.5776 |
-| DeBERTa method C (epoch 3) | 0.7678 | 0.7364 | 0.7773 | 0.8845 | 0.8231 |
-
-### DeBERTa entries in the notebook experiment log
-
-The notebook's final cell displayed these `deberta_C_track1_seed42_lam1` runs
-(method C, `lam=1.0`, seed 42, batch size 16, max length 128):
-
-| Timestamp (UTC) | Learning rate | Epochs | Weighted F1 | Macro F1 | Accuracy | SoftCons | HardCons |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2026-12-10T16:49:57 | 2e-5 | 3 | 0.7452 | 0.7051 | 0.7591 | 0.8917 | 0.8195 |
-| 2026-12-10T17:14:16 | 2e-5 | 5 | 0.7678 | 0.7364 | 0.7773 | 0.8845 | 0.8231 |
-| 2026-12-10T17:29:35 | 1e-5 | 30 | 0.7971 | 0.7697 | 0.8030 | 0.9134 | 0.8484 |
-| 2026-12-10T17:41:27 | 2e-5 | 5 | 0.7678 | 0.7364 | 0.7773 | 0.8845 | 0.8231 |
-
-### Conclusions
-
-- Method C clearly beats both CPU baselines on dev: +0.218 Weighted F1 over
-  `tfidf_pair_lr` and +0.639 over `majority`.
-- Loss decreases monotonically. Dev HardCons peaks at epoch 3 (0.8231), so the
-  notebook saves that checkpoint, even though Weighted F1, Macro F1, and
-  accuracy keep improving through epoch 5 (0.8010 / 0.7765 / 0.8015). HardCons
-  and F1 therefore trade off, and the HardCons-selected checkpoint is not the
-  best-F1 checkpoint.
-- Forward and backward entailment are strong (F1 0.8636 and 0.8300). The main
-  weakness is `NEGATIVE_OTHER` (F1 0.4831, recall 0.4057); most of its errors go
-  to `EQUIVALENCE`, `FORWARD_ENTAILMENT`, and `BACKWARD_ENTAILMENT`.
-- Reciprocal consistency is high but not perfect on dev: 245/277 pairs are
-  soft-consistent and 228/277 are hard-correct.
-- The experiment log shows that a lower learning rate with longer training helps:
-  the 30-epoch, `lr=1e-5` entry reached Weighted F1 0.7971, Macro F1 0.7697,
-  accuracy 0.8030, SoftCons 0.9134, and HardCons 0.8484 (see the table above),
-  all better than the executed 5-epoch run.
-
-Artifacts for this run were written to
-`MyDrive/SemEval-2027-Task-2-DiCo-NLI/experiments/deberta_C_track1_seed42_lam1/`
-(`history.csv`, `dev_predictions.csv`, `scores/`, `best_model.pt`,
-`notebook_config.json`, `run_summary.md`, `training_curves.png`,
-`confusion_matrix.png`).
-
-## Google Colab notebook (recommended for prototyping)
-
-Open `notebooks/DiCoNLI_DeBERTa_Colab.ipynb` in Google Colab. It mounts Drive,
-clones (or pulls) the GitHub repository into `/content`, installs the Colab-only
-dependencies, trains method A, B, or C on Track 1, and writes per-epoch history,
-training curves, a confusion matrix, per-label metrics, consistency diagnostics,
-and official scores. The `experiments/` directory in the clone is symlinked to
-Drive, so every run artifact persists after the runtime disconnects.
-
-1. Set the runtime to a T4 GPU.
-2. Add a Colab secret named `GITHUB_TOKEN` with read access to
-   `ARefaat1/SemEval-2027-Task-2-DiCo-NLI-project`; the setup cell reads it with
-   `google.colab.userdata`.
-3. Run the cells top to bottom. The setup cell clones the `main` branch into
-   `/content/SemEval-2027-Task-2-DiCo-NLI-project` and saves outputs to
-   `MyDrive/SemEval-2027-Task-2-DiCo-NLI/experiments`.
-4. Edit only the Configuration cell to change method, lambda, seed, learning
-   rate, batch size, epochs, or sequence length. The defaults are method C,
-   `lam=1.0`, `seed=42`, 5 epochs, `lr=2e-5`, and `batch_size=16`.
-
-The notebook does not execute automatically. It intentionally keeps fp32 and
-uses dev only for model selection. For a quick smoke test, switch the data paths
-in the Configuration cell to `trial_data/dico_nli_trial_track1_hidden_gold.csv`.
-If the `sentencepiece` wheel fails to build during the requirements install, run
-the extra `!pip install -q -U protobuf sentencepiece` cell before the import
-cells, as in the executed notebook.
-
-Run outputs go to
-`MyDrive/SemEval-2027-Task-2-DiCo-NLI/experiments/deberta_<method>_track1_seed<seed>[_lam<lam>]/`:
-
-| File | Content |
-| :--- | :--- |
-| `history.csv` | Per-epoch train loss, dev loss, and dev metrics |
-| `dev_predictions.csv` | Official `instance_id,label` dev predictions |
-| `scores/scores.json` | Full official scorer report |
-| `scores/scores.txt` | Compact official score output |
-| `best_model.pt` | Best dev-HardCons checkpoint |
-| `notebook_config.json` | Exact configuration used for the run |
-| `run_summary.md` | Human-readable result summary |
-| `training_curves.png` | Loss and metric plots |
-| `confusion_matrix.png` | Dev confusion matrix |
-
-## Manual Colab CLI (alternative)
-
-The notebook above is the recommended path. These commands are the headless
-alternative. Use a Colab runtime with a T4 GPU and paste these cells one by one.
-
-### Cell 1: mount Drive, clone the repository, and persist outputs
-
-```python
-from google.colab import drive
-drive.mount('/content/drive')
-import os, shutil, subprocess
-
-REPO = '/content/SemEval-2027-Task-2-DiCo-NLI-project'
-DRIVE_EXP = '/content/drive/MyDrive/SemEval-2027-Task-2-DiCo-NLI/experiments'
-if not os.path.isdir(os.path.join(REPO, '.git')):
-    subprocess.run([
-        'git', 'clone', '--branch', 'main',
-        'https://github.com/ARefaat1/SemEval-2027-Task-2-DiCo-NLI-project.git', REPO,
-    ], check=True)
-
-os.makedirs(DRIVE_EXP, exist_ok=True)
-experiments = os.path.join(REPO, 'experiments')
-if not os.path.islink(experiments):
-    if os.path.exists(experiments):
-        shutil.rmtree(experiments)
-    os.symlink(DRIVE_EXP, experiments)
-
-%cd /content/SemEval-2027-Task-2-DiCo-NLI-project
-assert os.path.isdir('evaluation_functions'), 'evaluation_functions/ not found'
-assert os.path.isdir('final_data'), 'final_data/ not found'
+```powershell
+python -m models.train_deberta `
+  --method C `
+  --lam 1.0 `
+  --lr 2e-5 `
+  --epochs 5 `
+  --batch_size 16 `
+  --seed 42 `
+  --train final_data/train/dico_nli_train_track1_reference.csv `
+  --dev final_data/dev/dico_nli_dev_track1_reference.csv `
+  --out_dir experiments/deberta_C_lam1.0_track1_seed42
 ```
 
-If the repository is private, clone with a token URL (for example
-`https://x-access-token:$GITHUB_TOKEN@github.com/...`) and restore the token-free
-`origin` URL afterwards, as the notebook setup cell does.
+Check `python -m models.train_deberta --help` for the current flags.
 
-### Cell 2: check the GPU
+### 3. Full 18-run grid
 
-```python
-import torch
-print('CUDA available:', torch.cuda.is_available())
-if torch.cuda.is_available():
-    print('Device:', torch.cuda.get_device_name(0))
-```
+Open `notebooks/DiCoNLI_DeBERTa_Grid_Search_Colab.ipynb` in Google Colab:
 
-### Cell 3: install dependencies (do not reinstall torch)
+1. Select a T4 GPU runtime.
+2. Add a Colab secret named `GITHUB_TOKEN` with read access to the repository;
+   the setup cell uses it to clone or update `/content`.
+3. Run the cells top to bottom through the configuration and dataset cells.
+4. Run the grid-search cell. It executes all 18 configurations and writes each
+   run directory plus `grid_search_results.csv` under
+   `MyDrive/SemEval-2027-Task-2-DiCo-NLI/experiments/grid_search_track1/`.
+5. Run the results cell for the ranking and comparison figure.
 
-```python
-!pip install -q -r requirements-colab.txt
-# If the pinned sentencepiece wheel fails to build, run this fallback:
-!pip install -q -U protobuf sentencepiece
-```
+The final analysis cell in the saved notebook is known to fail at the
+best-run confusion-matrix merge; its four preceding figures are reproducible.
+The missing artifacts are documented in
+[`RESULTS_AND_FIGURES.md`](docs/experiments/grid_search_track1/RESULTS_AND_FIGURES.md).
 
-### Cell 4: run methods A, B, and C for seed 42
-
-```python
-!python -m models.train_deberta --method A --seed 42 --train final_data/train/dico_nli_train_track1_reference.csv --dev final_data/dev/dico_nli_dev_track1_reference.csv --out_dir experiments/deberta_A_track1_seed42
-!python -m models.train_deberta --method B --seed 42 --train final_data/train/dico_nli_train_track1_reference.csv --dev final_data/dev/dico_nli_dev_track1_reference.csv --out_dir experiments/deberta_B_track1_seed42
-!python -m models.train_deberta --method C --lam 1.0 --seed 42 --train final_data/train/dico_nli_train_track1_reference.csv --dev final_data/dev/dico_nli_dev_track1_reference.csv --out_dir experiments/deberta_C_lam1.0_track1_seed42
-```
-
-### Cell 5: loop over seeds 43 and 44 for A, B, and C
-
-```python
-import subprocess, sys
-
-TRAIN = 'final_data/train/dico_nli_train_track1_reference.csv'
-DEV = 'final_data/dev/dico_nli_dev_track1_reference.csv'
-
-for seed in (43, 44):
-    for method in ('A', 'B', 'C'):
-        if method == 'C':
-            out_dir = f'experiments/deberta_C_lam1.0_track1_seed{seed}'
-        else:
-            out_dir = f'experiments/deberta_{method}_track1_seed{seed}'
-        command = [
-            sys.executable, '-m', 'models.train_deberta',
-            '--method', method,
-            '--seed', str(seed),
-            '--train', TRAIN,
-            '--dev', DEV,
-            '--out_dir', out_dir,
-        ]
-        if method == 'C':
-            command += ['--lam', '1.0']
-        print('Running:', ' '.join(command))
-        subprocess.run(command, check=True)
-```
-
-### Cell 6: print the experiment log
-
-```python
-import pandas as pd
-pd.set_option('display.max_columns', None)
-display(pd.read_csv('experiments/experiment_log.csv'))
-```
-
-## Expected outputs and file locations
+### Expected outputs
 
 | Entry point | Output |
 | :--- | :--- |
 | `baselines/run_baseline.py` | `experiments/baselines/<system>_seed<seed>/dev_predictions.csv`, `scores/` |
-| `models/train_deberta.py` | `--out_dir/config.json`, `dev_predictions.csv`, `scores/` |
-| `notebooks/DiCoNLI_DeBERTa_Colab.ipynb` | `MyDrive/SemEval-2027-Task-2-DiCo-NLI/experiments/deberta_<method>_track1_seed<seed>[_lam<lam>]/` with `history.csv`, `dev_predictions.csv`, `scores/`, plots, `best_model.pt`, `notebook_config.json`, `run_summary.md` |
-| `--save_model` | `--out_dir/model.pt` (best dev HardCons epoch) |
-| Both scripts and the notebook | one row appended to `experiments/experiment_log.csv` (the Drive copy when using the notebook) |
+| `models/train_deberta.py` | `--out_dir/config.json`, `dev_predictions.csv`, `scores/`, optional `model.pt` |
+| `notebooks/DiCoNLI_DeBERTa_Colab.ipynb` | Per-run `history.csv`, `dev_predictions.csv`, `scores/`, `best_model.pt`, `notebook_config.json`, `run_summary.md`, plots |
+| `notebooks/DiCoNLI_DeBERTa_Grid_Search_Colab.ipynb` | 18 run directories plus `grid_search_results.csv` under the Drive sweep root |
 
 `dev_predictions.csv` always has exactly `instance_id,label`, with no duplicate
-ids.
+IDs.
+
+## Project structure
+
+```text
+.
+├── baselines/                  # Majority and TF-IDF pair baselines
+├── common/                     # Data loading, seeding, logging helpers
+├── configs/                    # Sweep YAML written by the grid notebook
+├── docs/
+│   ├── experiments/
+│   │   └── grid_search_track1/
+│   │       ├── EXPERIMENT_REPORT.md
+│   │       ├── RESULTS_AND_FIGURES.md
+│   │       ├── figures/        # 8 documented figures
+│   │       └── results/        # Derived CSVs, JSON, YAML, environment notes
+│   └── images/                 # Original single-run notebook PNGs
+├── evaluation_functions/       # Official scorer
+├── experiments/                # Saved baselines and local run outputs
+├── final_data/                 # Track 1 train/dev reference and participant files
+├── models/
+│   └── train_deberta.py        # DeBERTa training CLI (methods A/B/C)
+├── notebooks/
+│   ├── DiCoNLI_DeBERTa_Colab.ipynb
+│   └── DiCoNLI_DeBERTa_Grid_Search_Colab.ipynb
+├── starter_kit/                # Official starter kit (read-only input)
+├── tests/                      # Unit tests for data, output format, and masking
+├── trial_data/                 # Trial data and track definitions
+├── requirements.txt
+└── requirements-colab.txt
+```
+
+## Documentation and known limitations
+
+- Full experiment report:
+  [`EXPERIMENT_REPORT.md`](docs/experiments/grid_search_track1/EXPERIMENT_REPORT.md)
+- Results, figures, provenance, and verification:
+  [`RESULTS_AND_FIGURES.md`](docs/experiments/grid_search_track1/RESULTS_AND_FIGURES.md)
+- The winner's per-class metrics and confusion matrix are missing because the
+  grid notebook's final analysis cell failed with `KeyError: 'label'`. They are
+  not reconstructed from another run.
+- Grid run directories and checkpoints are stored on Google Drive, not in this
+  repository. The repository contains the extracted tables and figures.
+- Every grid run used seed 42; no seed-variance estimate is available.
+- The grid covers only three λ values, three learning rates, and two schedule
+  lengths.
+- An earlier 30-epoch exploratory run is documented separately in Appendix A of
+  the experiment report. It is outside the 18-run grid, and its artifacts are
+  not present in this repository.
+- `experiments/experiment_log.csv` contains the two baseline rows; the grid
+  notebook does not append its runs to that log.
 
 ## Individual contributions
 
@@ -331,6 +332,6 @@ ids.
 
 ## AI tool use declaration
 
-The code, tests, and documentation in this repository were rewritten with the
-help of an AI coding assistant (opencode). The team is responsible for
-reviewing the code and verifying all reported results.
+The code, tests, and documentation in this repository were developed with the
+help of an AI coding assistant (opencode). The team is responsible for reviewing
+the code and verifying all reported results.

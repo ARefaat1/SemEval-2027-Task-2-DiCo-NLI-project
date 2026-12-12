@@ -1,0 +1,4 @@
+quantity,count,rate
+reversible_pairs,277,
+soft_consistent_pairs,245,0.884477
+hard_correct_pairs,228,0.823105

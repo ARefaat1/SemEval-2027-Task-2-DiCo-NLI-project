@@ -1,0 +1,41 @@
+{
+  "selection_rule": "highest dev hard_cons, then highest weighted_f1, then lowest dev_loss",
+  "best_hard_cons_run": {
+    "rank": 1,
+    "run_name": "track1_C_lam0.1_lr3e-05_ep5_bs16_seed42",
+    "method": "C",
+    "lam": 0.1,
+    "lr": 3e-05,
+    "epochs": 5,
+    "batch_size": 16,
+    "seed": 42,
+    "best_epoch": 2,
+    "dev_loss": 0.626057,
+    "weighted_f1": 0.775254,
+    "macro_f1": 0.744326,
+    "accuracy": 0.784848,
+    "soft_cons": 0.924188,
+    "hard_cons": 0.841155
+  },
+  "best_weighted_f1_run": {
+    "rank": 2,
+    "run_name": "track1_C_lam1_lr3e-05_ep5_bs16_seed42",
+    "method": "C",
+    "lam": 1.0,
+    "lr": 3e-05,
+    "epochs": 5,
+    "batch_size": 16,
+    "seed": 42,
+    "best_epoch": 5,
+    "dev_loss": 0.603821,
+    "weighted_f1": 0.818761,
+    "macro_f1": 0.79497,
+    "accuracy": 0.819697,
+    "soft_cons": 0.888087,
+    "hard_cons": 0.837545
+  },
+  "grid_size": 18,
+  "seed": 42,
+  "method": "C",
+  "backbone": "microsoft/mdeberta-v3-base"
+}
