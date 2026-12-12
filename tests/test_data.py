@@ -1,43 +1,45 @@
-"""Tests for common.data."""
+"""Local data-loading and reversal-link tests for Track 1."""
 
-import pandas as pd
+from __future__ import annotations
+
 import pytest
 
-from common.data import LABELS, REVERSE, load_split
+from src.config import TRACK_DIR
+from src.data import check_reversal_links, load_split
+
+DEV_PATH = TRACK_DIR / "dev" / "dico_nli_dev_track1_reference.csv"
+TRAIN_PATH = TRACK_DIR / "train" / "dico_nli_train_track1_reference.csv"
 
 
-def test_track1_dev_reference_row_count():
-    df = load_split(track=1, split="dev", kind="reference")
-    assert len(df) == 660
-    assert list(df.columns) == ["instance_id", "text1", "text2", "label", "reverse_pair_id"]
+def test_track1_dev_shape_and_reciprocity():
+    if not DEV_PATH.is_file():
+        pytest.skip(f"Track 1 dev reference is missing: {DEV_PATH}")
+    frame = load_split(track=1, split="dev")
+    assert list(frame.columns) == [
+        "instance_id",
+        "text1",
+        "text2",
+        "label",
+        "reverse_pair_id",
+    ]
+    assert len(frame) == 660
+    check_reversal_links(frame)
 
 
-def test_reversal_reciprocity():
-    df = load_split(track=1, split="dev", kind="reference")
-    by_id = df.set_index("instance_id").to_dict("index")
-
-    for _, row in df.iterrows():
-        iid = row["instance_id"]
-        rid = row["reverse_pair_id"].strip()
-        lbl = row["label"].strip()
-        assert lbl in LABELS
-
-        if lbl == "NEGATIVE_OTHER":
-            assert rid == ""
-        elif rid != "":
-            assert rid in by_id
-            assert by_id[rid]["reverse_pair_id"].strip() == iid
-            assert by_id[rid]["label"].strip() == REVERSE[lbl]
+def test_track1_train_links_are_reciprocal():
+    if not TRAIN_PATH.is_file():
+        pytest.skip(f"Track 1 train reference is missing: {TRAIN_PATH}")
+    check_reversal_links(load_split(track=1, split="train"))
 
 
-def test_load_split_raises_on_missing_column(tmp_path):
-    dev_dir = tmp_path / "dev"
-    dev_dir.mkdir(parents=True)
-    bad_csv = dev_dir / "dico_nli_dev_track1_reference.csv"
-    pd.DataFrame({"instance_id": ["1"], "text1": ["a"], "text2": ["b"]}).to_csv(
-        bad_csv, index=False
-    )
+def test_other_tracks_are_not_implemented():
+    with pytest.raises(NotImplementedError):
+        load_split(track=2, split="dev")
 
-    with pytest.raises(ValueError, match="Missing required column"):
-        load_split(track=1, split="dev", kind="reference", data_dir=tmp_path)
 
+def test_missing_file_names_the_path(monkeypatch, tmp_path):
+    import src.data as data_module
+
+    monkeypatch.setattr(data_module, "TRACK_DIR", tmp_path)
+    with pytest.raises(FileNotFoundError, match="Data file not found"):
+        load_split(track=1, split="dev")

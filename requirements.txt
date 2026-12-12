@@ -1,8 +1,11 @@
-# torch is installed separately (CPU or CUDA build), so it is intentionally
-# not listed here. sentencepiece is installed separately for mDeBERTa-v3.
+# Install torch separately. On Colab it is preinstalled. Locally it is optional,
+# for the torch tests only, and uses the CUDA or CPU index URL in README.md.
 numpy==1.26.4
 pandas==2.2.2
-scikit-learn==1.5.2
 scipy==1.17.1
+scikit-learn==1.5.2
 transformers==4.48.3
+PyYAML==6.0.4
 pytest==8.3.4
+sentencepiece==0.2.0
+protobuf>=5.29,<7
