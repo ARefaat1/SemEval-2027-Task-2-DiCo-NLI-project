@@ -1,8 +1,12 @@
-# torch is installed separately (CPU or CUDA build), so it is intentionally
-# not listed here. sentencepiece is installed separately for mDeBERTa-v3.
-numpy==1.26.4
-pandas==2.2.2
-scikit-learn==1.5.2
-scipy==1.17.1
-transformers==4.48.3
-pytest==8.3.4
+# torch is installed separately (CPU or CUDA build) to match your machine.
+numpy>=1.26.4
+pandas>=2.2.2
+scikit-learn>=1.5.2
+scipy>=1.14.0
+transformers>=4.48.3,<5.0.0
+sentencepiece>=0.2.0
+accelerate>=0.34.0
+xgboost>=2.0.0
+protobuf>=4.25.0
+safetensors>=0.4.0
+pytest>=8.3.4

@@ -2,19 +2,24 @@
 
 ## Project overview
 
-This repository is a small Track 1 (English) reproduction project with three
-entry points:
+This repository is a Track 1 (English) SemEval-2027 Task 2 (DiCo-NLI) system
+with baselines, controlled ablations, a $\mathbb{Z}_2$-equivariant NLI cross-encoder,
+5-fold `StratifiedGroupKFold` CV, OOF-calibrated ensembling, and error analysis:
 
 - `baselines/run_baseline.py`: CPU-only majority and TF-IDF pair baselines.
-- `models/train_deberta.py`: DeBERTa fine-tuning with three methods:
-  - **A**: one direction per reverse pair, no consistency term.
-  - **B**: both directions per reverse pair, no consistency term.
-  - **C**: both directions per reverse pair, with the paired consistency term.
-- `notebooks/DiCoNLI_DeBERTa_Colab.ipynb`: Colab notebook for DeBERTa
-  prototyping, per-epoch history, plots, and official scorer diagnostics.
+- `models/train_lexical_gbdt.py`: 5-fold directionally-symmetric TF-IDF + structural features + XGBoost model.
+- `models/train_deberta.py`: Original DeBERTa fine-tuning with methods **A**, **B**, and **C**.
+- `models/equivariant_nli.py`: $\mathbb{Z}_2$-equivariant dual-direction cross-encoder (`EquivariantDiCoCrossEncoder`) with pretrained 3-class NLI head fusion, product-of-entailment decomposition, and multi-sample dropout.
+- `models/train_diconli.py`: Improved ablation & 5-fold `StratifiedGroupKFold` CV trainer (LLRD, auxiliary directional binary entailment loss, `NEGATIVE_OTHER` reverse augmentation, Jensen-Shannon consistency, R-Drop, label smoothing, logit export).
+- `models/ensemble.py`: Directionally-symmetric multi-model blending with OOF-only temperature/weight calibration and symmetric class offsets (`b_FWD == b_BWD`).
+- `models/error_analysis.py`: Quantitative and qualitative per-label/confusion error analysis generator.
+- `notebooks/DiCoNLI_Improved_Colab.ipynb`: Executed Kaggle/Colab notebook running 5-fold CV across diverse NLI models, OOF-calibrated ensembling, confusion matrix plotting, and error analysis.
+- `notebooks/DiCoNLI_DeBERTa_Colab.ipynb`: Earlier Colab prototyping notebook for method A/B/C.
 
 The official scorer in `evaluation_functions/`, the data in `final_data/` and
 `trial_data/`, and the starter kit in `starter_kit/` are read-only inputs.
+
+> **Important data note:** Always use `final_data/train/dico_nli_train_track1_reference.csv` and `final_data/dev/dico_nli_dev_track1_reference.csv` (not the `.zip` archives). Only `*_reference.csv` includes `reverse_pair_id` needed by the official scorer and pair grouping; `reverse_pair_id`, `pair_id`, and `instance_id` are never used as model features.
 
 ## Environment setup (local, PowerShell)
 
@@ -122,9 +127,9 @@ The notebook selects the checkpoint by dev HardCons. The best epoch was epoch 3.
 | Soft-consistent pairs | 245 | 0.8845 |
 | Hard-correct pairs | 228 | 0.8231 |
 
-![Training and validation curves](docs/images/training_curves.png)
+![Training and validation curves](docs/images/DiCoNLI_DeBERTa_Colab/training_curves.png)
 
-![Dev confusion matrix (best checkpoint)](docs/images/confusion_matrix.png)
+![Dev confusion matrix (best checkpoint)](docs/images/DiCoNLI_DeBERTa_Colab/confusion_matrix.png)
 
 ### Comparison with baselines
 
@@ -170,6 +175,76 @@ Artifacts for this run were written to
 (`history.csv`, `dev_predictions.csv`, `scores/`, `best_model.pt`,
 `notebook_config.json`, `run_summary.md`, `training_curves.png`,
 `confusion_matrix.png`).
+
+## Improved System: Equivariant Dual-Direction Cross-Encoder & Ensemble
+
+### Controlled Ablations (Track 1 Dev, 660 rows, seed 42)
+
+Starting from the prior `mdeberta-v3-base` Method C baseline (`0.7773` acc / `0.7678` Weighted F1 / `0.8231` HardCons at 5 epochs, or `0.8030` acc / `0.7971` Weighted F1 at 30 epochs), controlled ablations on an NVIDIA RTX 3060 (`bf16`, `max_length=64`) show the contribution of each improvement:
+
+| Run / Variant | Backbone / Method | Accuracy | Weighted F1 | Macro F1 | SoftCons | HardCons |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| `majority` | Majority class | 0.2879 | 0.1287 | 0.1118 | 0.0000 | 0.0000 |
+| `tfidf_pair_lr` | Char TF-IDF + LR | 0.5545 | 0.5495 | 0.5260 | 0.8339 | 0.5776 |
+| `lexical_sym_cv5_seed42` | 5-fold symmetric TF-IDF + lexical + XGB | 0.6742 | 0.6750 | 0.6516 | 0.8231 | 0.6823 |
+| Prior DeBERTa C (5 ep) | `microsoft/mdeberta-v3-base` | 0.7773 | 0.7678 | 0.7364 | 0.8845 | 0.8231 |
+| `abl_v1_std_deberta_v3_base_mse` | `microsoft/deberta-v3-base` (std, MSE) | 0.8258 | 0.8225 | 0.8029 | 0.9061 | 0.8412 |
+| `abl_v2_std_deberta_v3_base_js_negaug_sym` | + JS loss + `NEGATIVE_OTHER` rev aug + sym eval | 0.8348 | 0.8358 | 0.8146 | 0.9170 | 0.8628 |
+| `abl_v3_eq_deberta_v3_base` | `EquivariantDiCoCrossEncoder` + aux entail + LLRD | 0.8364 | 0.8371 | 0.8204 | 0.9314 | 0.8592 |
+| `abl_v4_eq_deberta_v3_base_nli` | + NLI-pretrained `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` | 0.8576 | 0.8552 | 0.8359 | **0.9603** | 0.9025 |
+
+### 5-Fold `StratifiedGroupKFold` CV & OOF-Calibrated Ensembles (Local RTX 3060)
+
+All 5-fold CV runs group by `pair_id` so reciprocal pairs never split across folds and checkpoints are selected strictly on in-fold validation (zero dev selection bias):
+
+| Run | Backbone / Blend | Accuracy | Weighted F1 | Macro F1 | SoftCons | HardCons |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| `cv5_eq_deberta_v3_base_nli` | `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` (raw) | 0.8515 | 0.8556 | 0.8331 | 0.9061 | 0.8773 |
+| `cal_cv5_deberta_nli` | Same 5-fold model + OOF-only calibration | 0.8621 | 0.8608 | 0.8383 | 0.9422 | 0.9061 |
+| `cv5_eq_tasksource_nli` | `sileod/deberta-v3-base-tasksource-nli` | 0.8364 | 0.8365 | 0.8175 | 0.9386 | 0.8700 |
+| `cv5_eq_roberta_base_nli` | `cross-encoder/nli-roberta-base` | 0.8182 | 0.8191 | 0.7972 | 0.9206 | 0.8520 |
+| `cv5_eq_modernbert_base` | `answerdotai/ModernBERT-base` | 0.7818 | 0.7821 | 0.7562 | 0.9170 | 0.8267 |
+| **`ens_cv5_slsqp_check`** | OOF-calibrated SLSQP blend (`DeBERTa-NLI + RoBERTa-NLI + ModernBERT`) | **0.8667** | **0.8639** | **0.8435** | **0.9603** | **0.9134** |
+| `ens_cv5_diverse_oof_cal` | OOF-calibrated blend adding `tasksource-nli` | 0.8515 | 0.8467 | 0.8238 | 0.9603 | 0.9061 |
+
+### Executed Kaggle Notebook Run (`notebooks/DiCoNLI_Improved_Colab.ipynb`, Tesla T4, `fp32`)
+
+Running `notebooks/DiCoNLI_Improved_Colab.ipynb` end-to-end on a Kaggle Tesla T4 (`fp32`, `N_FOLDS=5`, `seed=42`) reproduced the 5-fold diverse ensemble pipeline:
+
+| Kaggle Run | Backbone / Blend | Accuracy | Weighted F1 | Macro F1 | SoftCons | HardCons |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| `kaggle_nb_cv5_deberta_nli` | `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` | 0.8500 | 0.8536 | 0.8314 | 0.9097 | 0.8773 |
+| `kaggle_nb_cv5_tasksource_nli` | `sileod/deberta-v3-base-tasksource-nli` | 0.8258 | 0.8273 | 0.8077 | 0.9242 | 0.8556 |
+| `kaggle_nb_cv5_roberta_nli` | `cross-encoder/nli-roberta-base` | 0.8182 | 0.8192 | 0.7974 | 0.9206 | 0.8520 |
+| **`kaggle_nb_ens_oof_cal`** | OOF-calibrated ensemble of the 3 CV models above | **0.8485** | **0.8436** | **0.8217** | **0.9639** | **0.9025** |
+
+![Improved Kaggle ensemble dev confusion matrix](docs/images/DiCoNLI_Improved_Colab/confusion_matrix.png)
+
+### Reproducing the Improved Pipeline (CLI)
+
+Run unit tests (no model download required):
+
+```powershell
+python -m pytest tests/
+```
+
+Reproduce the symmetric lexical + XGBoost model and 5-fold CV neural models:
+
+```powershell
+python -m models.train_lexical_gbdt --seed 42 --n_folds 5 --out_dir experiments/lexical_sym_cv5_seed42
+
+python -m models.train_diconli --arch equivariant --method EQ --model MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli --n_folds 5 --aux_entail_weight 0.5 --rdrop_weight 0.25 --llrd 0.95 --head_lr_mult 3.0 --label_smoothing 0.05 --neg_weight 1.25 --epochs 5 --batch_size 16 --max_length 64 --lr 1.5e-5 --precision bf16 --save_logits --out_dir experiments/cv5_eq_deberta_v3_base_nli
+
+python -m models.train_diconli --arch equivariant --method EQ --model cross-encoder/nli-roberta-base --n_folds 5 --aux_entail_weight 0.5 --rdrop_weight 0.2 --llrd 0.95 --head_lr_mult 3.0 --label_smoothing 0.05 --neg_weight 1.0 --epochs 6 --batch_size 16 --max_length 64 --lr 2e-5 --precision bf16 --save_logits --out_dir experiments/cv5_eq_roberta_base_nli
+
+python -m models.train_diconli --arch equivariant --method EQ --model answerdotai/ModernBERT-base --n_folds 5 --aux_entail_weight 0.5 --rdrop_weight 0.2 --llrd 0.95 --head_lr_mult 3.0 --label_smoothing 0.05 --neg_weight 1.0 --epochs 6 --batch_size 16 --max_length 64 --lr 3e-5 --precision bf16 --save_logits --out_dir experiments/cv5_eq_modernbert_base
+
+python -m models.ensemble --run_dirs experiments/cv5_eq_deberta_v3_base_nli experiments/cv5_eq_roberta_base_nli experiments/cv5_eq_modernbert_base experiments/lexical_sym_cv5_seed42 --calibrate_oof --mode probs --out_dir experiments/ens_cv5_slsqp_check
+
+python -m models.error_analysis --predictions experiments/ens_cv5_slsqp_check/dev_predictions.csv --out experiments/ens_cv5_slsqp_check/error_analysis.md
+```
+
+*(Use `--precision fp32` on T4 GPUs or CPU. Full error analysis reports are stored in `experiments/ens_cv5_slsqp_check/error_analysis.md` and `experiments/abl_v4_eq_deberta_v3_base_nli/error_analysis.md`.)*
 
 ## Google Colab notebook (recommended for prototyping)
 
@@ -331,6 +406,9 @@ ids.
 
 ## AI tool use declaration
 
-The code, tests, and documentation in this repository were rewritten with the
-help of an AI coding assistant (opencode). The team is responsible for
-reviewing the code and verifying all reported results.
+The baseline code, tests, and documentation in this repository were written with
+the help of AI coding assistants (`opencode` and Gemini/Antigravity). Specifically,
+AI assistance was used for implementing the $\mathbb{Z}_2$-equivariant architecture,
+5-fold CV training/calibration scripts, Kaggle/Colab notebook automation, unit tests,
+and documentation. The team is responsible for reviewing all code and verifying
+all reported experimental results.
