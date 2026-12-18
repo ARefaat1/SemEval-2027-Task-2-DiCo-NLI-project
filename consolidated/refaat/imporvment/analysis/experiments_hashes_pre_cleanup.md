@@ -1,0 +1,14 @@
+# SHA-256 of every file under experiments/ before this cleanup
+
+Captured 2026-12-12 before any file in the repository was changed, then
+re-checked after the cleanup: all hashes below were identical.
+
+```text
+9AAC0780E75F3A87EBB54740202D9169592103E66194DE22D53F7C86FF40453E  experiments/baselines/majority_seed42/dev_predictions.csv
+09C1466EDB6B811496E250CF6D77930334A48D83B191AC22DFBFC62B3118C6E5  experiments/baselines/majority_seed42/scores/scores.json
+00C6C6103039D8ED9BAC6582B0C9463637B9E61024369081D1BF60D1513BE06A  experiments/baselines/majority_seed42/scores/scores.txt
+A3583515F16D90095FD5FB248ECBF4A4E6CFB938E6E9AE722584DC66089BB49C  experiments/baselines/tfidf_pair_lr_seed42/dev_predictions.csv
+D0E99F1354955F23F2071C1EABA1ACCA097A99C39C782B5050D00D722D857D2B  experiments/baselines/tfidf_pair_lr_seed42/scores/scores.json
+ED20C802D4CEF007DCDC2F288B20B8FD0E0DF81B07A75F21EF922501EB3A54F5  experiments/baselines/tfidf_pair_lr_seed42/scores/scores.txt
+3C5CA2B09DB0BD8274733C78CCDB77F3F7842EBCF4ABBCF0A36F0A2984E66367  experiments/experiment_log.csv
+```
