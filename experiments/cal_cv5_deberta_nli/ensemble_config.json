@@ -1,0 +1,21 @@
+{
+  "run_dirs": [
+    "E:\\Downloads\\SemEval-2027-Task-2-DiCo-NLI-project\\experiments\\cv5_eq_deberta_v3_base_nli"
+  ],
+  "mode": "logits",
+  "weights": [
+    1.0
+  ],
+  "temperatures": [
+    1.3875817724486865
+  ],
+  "b_eq": 0.29999999999999993,
+  "b_neg": -0.8,
+  "dev_metrics": {
+    "weighted_f1": 0.8608160787343379,
+    "macro_f1": 0.8383235908392549,
+    "accuracy": 0.8621212121212121,
+    "soft_cons": 0.9422382671480144,
+    "hard_cons": 0.9061371841155235
+  }
+}

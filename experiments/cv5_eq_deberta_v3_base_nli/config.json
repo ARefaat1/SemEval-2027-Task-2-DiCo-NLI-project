@@ -1,0 +1,94 @@
+{
+  "track": 1,
+  "arch": "equivariant",
+  "method": "EQ",
+  "model": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
+  "seed": 42,
+  "n_folds": 5,
+  "epochs": 5,
+  "batch_size": 16,
+  "grad_accum": 1,
+  "max_length": 64,
+  "lr": 1.5e-05,
+  "head_lr_mult": 3.0,
+  "llrd": 0.95,
+  "wd": 0.01,
+  "warmup": 0.1,
+  "scheduler": "cosine",
+  "dropout": 0.15,
+  "head_hidden_dim": 512,
+  "multi_sample_dropout": 5,
+  "label_smoothing": 0.05,
+  "aux_entail_weight": 0.5,
+  "rdrop_weight": 0.25,
+  "neg_weight": 1.25,
+  "consistency_loss": "js",
+  "lam": 1.0,
+  "augment_neg_reverse": false,
+  "symmetric_eval": true,
+  "nli_init": true,
+  "select_metric": "composite",
+  "precision": "bf16",
+  "best_epoch": 4,
+  "oof_metrics": {
+    "weighted_f1": 0.8377128608182133,
+    "macro_f1": 0.8183207085970962,
+    "accuracy": 0.8349769888231426,
+    "soft_cons": 0.9173166926677067,
+    "hard_cons": 0.8564742589703588
+  },
+  "fold_summaries": [
+    {
+      "fold": 1,
+      "best_epoch": 5,
+      "weighted_f1": 0.809059667068933,
+      "macro_f1": 0.7849503616421472,
+      "accuracy": 0.80623973727422,
+      "soft_cons": 0.9066147859922179,
+      "hard_cons": 0.8365758754863813
+    },
+    {
+      "fold": 2,
+      "best_epoch": 4,
+      "weighted_f1": 0.8682219505733866,
+      "macro_f1": 0.85175424926879,
+      "accuracy": 0.8653530377668309,
+      "soft_cons": 0.9299610894941635,
+      "hard_cons": 0.8793774319066148
+    },
+    {
+      "fold": 3,
+      "best_epoch": 3,
+      "weighted_f1": 0.8452340080847657,
+      "macro_f1": 0.8258704906800345,
+      "accuracy": 0.8421052631578947,
+      "soft_cons": 0.9140625,
+      "hard_cons": 0.86328125
+    },
+    {
+      "fold": 4,
+      "best_epoch": 5,
+      "weighted_f1": 0.8379836547961925,
+      "macro_f1": 0.8186261503976551,
+      "accuracy": 0.8338815789473685,
+      "soft_cons": 0.90625,
+      "hard_cons": 0.8515625
+    },
+    {
+      "fold": 5,
+      "best_epoch": 4,
+      "weighted_f1": 0.8283371543947415,
+      "macro_f1": 0.8106007010904779,
+      "accuracy": 0.8273026315789473,
+      "soft_cons": 0.9296875,
+      "hard_cons": 0.8515625
+    }
+  ],
+  "dev_metrics": {
+    "weighted_f1": 0.8556268559435715,
+    "macro_f1": 0.8331136717588331,
+    "accuracy": 0.8515151515151516,
+    "soft_cons": 0.9061371841155235,
+    "hard_cons": 0.8772563176895307
+  }
+}

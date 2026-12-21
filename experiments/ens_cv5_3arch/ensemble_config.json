@@ -1,0 +1,30 @@
+{
+  "run_dirs": [
+    "E:\\Downloads\\SemEval-2027-Task-2-DiCo-NLI-project\\experiments\\cv5_eq_deberta_v3_base_nli",
+    "E:\\Downloads\\SemEval-2027-Task-2-DiCo-NLI-project\\experiments\\cv5_eq_roberta_base_nli",
+    "E:\\Downloads\\SemEval-2027-Task-2-DiCo-NLI-project\\experiments\\cv5_eq_modernbert_base",
+    "E:\\Downloads\\SemEval-2027-Task-2-DiCo-NLI-project\\experiments\\lexical_sym_cv5_seed42"
+  ],
+  "mode": "logits",
+  "weights": [
+    0.3121716287392203,
+    0.26287597504845,
+    0.27111473673648917,
+    0.15383765947584055
+  ],
+  "temperatures": [
+    0.9616244139057417,
+    0.9976660232390047,
+    0.9168425733587147,
+    0.9329993830399331
+  ],
+  "b_eq": 0.30000000000000004,
+  "b_neg": -1.0999999999999999,
+  "dev_metrics": {
+    "weighted_f1": 0.853365799201984,
+    "macro_f1": 0.8320093305831087,
+    "accuracy": 0.8575757575757575,
+    "soft_cons": 0.9638989169675091,
+    "hard_cons": 0.9097472924187726
+  }
+}
