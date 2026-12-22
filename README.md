@@ -14,12 +14,22 @@ with baselines, controlled ablations, a $\mathbb{Z}_2$-equivariant NLI cross-enc
 - `models/ensemble.py`: Directionally-symmetric multi-model blending with OOF-only temperature/weight calibration and symmetric class offsets (`b_FWD == b_BWD`).
 - `models/error_analysis.py`: Quantitative and qualitative per-label/confusion error analysis generator.
 - `notebooks/DiCoNLI_Improved_Colab.ipynb`: Executed Kaggle/Colab notebook running 5-fold CV across diverse NLI models, OOF-calibrated ensembling, confusion matrix plotting, and error analysis.
+- `notebooks/DiCoNLI_Complete_Pipeline.ipynb`: Self-contained end-to-end notebook that reproduces the best run (`ens_cv5_slsqp_check`) — environment detection, data diagnostics, the $\mathbb{Z}_2$-equivariant model, 5-fold neural CV, symmetric lexical + XGBoost, OOF-only calibration/SLSQP ensembling, official scoring, and error analysis.
 - `notebooks/DiCoNLI_DeBERTa_Colab.ipynb`: Earlier Colab prototyping notebook for method A/B/C.
 
 The official scorer in `evaluation_functions/`, the data in `final_data/` and
 `trial_data/`, and the starter kit in `starter_kit/` are read-only inputs.
 
-> **Important data note:** Always use `final_data/train/dico_nli_train_track1_reference.csv` and `final_data/dev/dico_nli_dev_track1_reference.csv` (not the `.zip` archives). Only `*_reference.csv` includes `reverse_pair_id` needed by the official scorer and pair grouping; `reverse_pair_id`, `pair_id`, and `instance_id` are never used as model features.
+> **Final selected model:** the best Track 1 dev system is
+> `ens_cv5_slsqp_check` (OOF-calibrated SLSQP probability blend of the 5-fold
+> DeBERTa-v3-NLI, RoBERTa-NLI, ModernBERT, and symmetric lexical/XGBoost models):
+> **Accuracy 0.8667**, **Weighted F1 0.8639**, **Macro F1 0.8435**,
+> **SoftCons 0.9603**, **HardCons 0.9134**. The root `dev_predictions.csv` is
+> byte-identical to `experiments/ens_cv5_slsqp_check/dev_predictions.csv`, and
+> `results/check/` holds its official score report. See `FINAL_REPORT.md` for the
+> complete project report.
+
+> **Important data note:** Always use `final_data/train/dico_nli_train_track1_reference.csv` and `final_data/dev/dico_nli_dev_track1_reference.csv` (not the `.zip` archives). Only `*_reference.csv` includes `reverse_pair_id` needed by the official scorer and pair grouping; `reverse_pair_id`, `pair_id`, and `instance_id` are never used as model features. Train has 3,042 rows (1,760 pair groups) and dev has 660 rows (277 reversible pairs); the label counts are 881/881/802/478 in train and 190/190/174/106 in dev for `FORWARD_ENTAILMENT`/`BACKWARD_ENTAILMENT`/`EQUIVALENCE`/`NEGATIVE_OTHER`.
 
 ## Environment setup (local, PowerShell)
 
@@ -192,10 +202,16 @@ Starting from the prior `mdeberta-v3-base` Method C baseline (`0.7773` acc / `0.
 | `abl_v2_std_deberta_v3_base_js_negaug_sym` | + JS loss + `NEGATIVE_OTHER` rev aug + sym eval | 0.8348 | 0.8358 | 0.8146 | 0.9170 | 0.8628 |
 | `abl_v3_eq_deberta_v3_base` | `EquivariantDiCoCrossEncoder` + aux entail + LLRD | 0.8364 | 0.8371 | 0.8204 | 0.9314 | 0.8592 |
 | `abl_v4_eq_deberta_v3_base_nli` | + NLI-pretrained `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` | 0.8576 | 0.8552 | 0.8359 | **0.9603** | 0.9025 |
+| `v5_eq_deberta_v3_large_nli` | Larger `MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli` (single split) | 0.8348 | 0.8343 | 0.8181 | 0.9422 | 0.8628 |
+
+The large DeBERTa-v3 backbone (`v5_eq_deberta_v3_large_nli`, 5 epochs, `lr=1.2e-5`,
+`batch_size=8`, `grad_accum=2`, `bf16`, best epoch 3) did **not** improve on the
+base NLI model at the same single-split setting; the base
+`DeBERTa-v3-base-mnli-fever-anli` remains the strongest individual neural model.
 
 ### 5-Fold `StratifiedGroupKFold` CV & OOF-Calibrated Ensembles (Local RTX 3060)
 
-All 5-fold CV runs group by `pair_id` so reciprocal pairs never split across folds and checkpoints are selected strictly on in-fold validation (zero dev selection bias):
+All 5-fold CV runs group by `pair_id` so reciprocal pairs never split across folds and checkpoints are selected strictly on in-fold validation (zero dev selection bias). The table below includes the final ensemble plus all exploratory blend checks present in `experiments/`:
 
 | Run | Backbone / Blend | Accuracy | Weighted F1 | Macro F1 | SoftCons | HardCons |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -204,8 +220,53 @@ All 5-fold CV runs group by `pair_id` so reciprocal pairs never split across fol
 | `cv5_eq_tasksource_nli` | `sileod/deberta-v3-base-tasksource-nli` | 0.8364 | 0.8365 | 0.8175 | 0.9386 | 0.8700 |
 | `cv5_eq_roberta_base_nli` | `cross-encoder/nli-roberta-base` | 0.8182 | 0.8191 | 0.7972 | 0.9206 | 0.8520 |
 | `cv5_eq_modernbert_base` | `answerdotai/ModernBERT-base` | 0.7818 | 0.7821 | 0.7562 | 0.9170 | 0.8267 |
-| **`ens_cv5_slsqp_check`** | OOF-calibrated SLSQP blend (`DeBERTa-NLI + RoBERTa-NLI + ModernBERT`) | **0.8667** | **0.8639** | **0.8435** | **0.9603** | **0.9134** |
-| `ens_cv5_diverse_oof_cal` | OOF-calibrated blend adding `tasksource-nli` | 0.8515 | 0.8467 | 0.8238 | 0.9603 | 0.9061 |
+| `ens_cv5_3arch` | OOF-calibrated logit blend (`DeBERTa-NLI + RoBERTa-NLI + ModernBERT + lexical`) | 0.8576 | 0.8534 | 0.8320 | 0.9639 | 0.9097 |
+| `ens_cv5_nli2_lex` | OOF-calibrated prob blend (`DeBERTa-NLI + RoBERTa-NLI + lexical`) | 0.8591 | 0.8573 | 0.8376 | 0.9495 | 0.8989 |
+| `ens_cv5_nli2_lex_lbfgs` | L-BFGS logit blend (`DeBERTa-NLI + RoBERTa-NLI + lexical`) | 0.8500 | 0.8457 | 0.8243 | 0.9567 | 0.8989 |
+| `ens_prelim_check` | Fixed-weight prob blend (single-split `abl_v4 + v5_large + abl_v3 + lexical`) | 0.8652 | 0.8639 | 0.8451 | 0.9495 | 0.9025 |
+| **`ens_cv5_slsqp_check`** | OOF-calibrated SLSQP prob blend (`DeBERTa-NLI + RoBERTa-NLI + ModernBERT`; lexical weight ~0) | **0.8667** | **0.8639** | **0.8435** | **0.9603** | **0.9134** |
+| `ens_cv5_diverse_oof_cal` | OOF-calibrated prob blend adding `tasksource-nli` | 0.8515 | 0.8467 | 0.8238 | 0.9603 | 0.9061 |
+
+#### Best ensemble calibration (`ens_cv5_slsqp_check`)
+
+Fitted strictly on out-of-fold logits (`--calibrate_oof --mode probs`):
+
+- Weights: DeBERTa-NLI `0.4702`, RoBERTa-NLI `0.3536`, ModernBERT `0.1762`, lexical `~0.0`.
+- Temperatures: DeBERTa-NLI `1.3876`, RoBERTa-NLI `1.4101`, ModernBERT `1.1529`, lexical `1.2522`.
+- Symmetric class offsets: `b_eq = +0.30`, `b_neg = -0.50`, with `b_FWD = b_BWD = 0` (enforced by directional symmetry).
+
+#### Final submission / verification
+
+The final Track 1 dev predictions are stored at both:
+- `dev_predictions.csv` (repository root)
+- `experiments/ens_cv5_slsqp_check/dev_predictions.csv`
+
+The two files are byte-identical (661 lines including header, 660 unique
+`instance_id` rows, exact `instance_id,label` schema). Official scoring against
+`final_data/dev/dico_nli_dev_track1_reference.csv` is stored in `results/check/scores.json`
+and `results/check/scores.txt`:
+
+| Metric | Value |
+| :--- | ---: |
+| Weighted F1 | 0.8639 |
+| Macro F1 | 0.8435 |
+| Accuracy | 0.8667 (572/660) |
+| SoftCons | 0.9603 (266/277) |
+| HardCons | 0.9134 (253/277) |
+
+Per-label metrics for this final system:
+
+| Label | Support | Predicted | Precision | Recall | F1 |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `EQUIVALENCE` | 174 | 185 | 0.8324 | 0.8851 | 0.8579 |
+| `FORWARD_ENTAILMENT` | 190 | 192 | 0.9167 | 0.9263 | 0.9215 |
+| `BACKWARD_ENTAILMENT` | 190 | 195 | 0.9026 | 0.9263 | 0.9143 |
+| `NEGATIVE_OTHER` | 106 | 88 | 0.7500 | 0.6226 | 0.6804 |
+
+Error analysis (`experiments/ens_cv5_slsqp_check/error_analysis.md`) shows 88
+misclassified dev rows. The dominant failure mode is `NEGATIVE_OTHER` (40 of 88
+errors), mostly confused with `EQUIVALENCE` (17), `BACKWARD_ENTAILMENT` (13), and
+`FORWARD_ENTAILMENT` (10). Full qualitative examples are in the error-analysis report.
 
 ### Executed Kaggle Notebook Run (`notebooks/DiCoNLI_Improved_Colab.ipynb`, Tesla T4, `fp32`)
 
@@ -220,9 +281,24 @@ Running `notebooks/DiCoNLI_Improved_Colab.ipynb` end-to-end on a Kaggle Tesla T4
 
 ![Improved Kaggle ensemble dev confusion matrix](docs/images/DiCoNLI_Improved_Colab/confusion_matrix.png)
 
+### Complete Pipeline Notebook (`notebooks/DiCoNLI_Complete_Pipeline.ipynb`)
+
+`notebooks/DiCoNLI_Complete_Pipeline.ipynb` is the consolidated, self-contained
+walkthrough of the winning pipeline. It contains no stored execution outputs and
+is intended to be run top-to-bottom. It follows eight stages:
+
+1. **Environment setup & configuration** — auto-detects Kaggle, Google Colab, or local Jupyter, locates `final_data/` and `evaluation_functions/`, selects `bf16`/`fp32` by GPU, and fixes seeds. In Colab it checks out branch `karim_improve` if needed.
+2. **Data loading & diagnostics** — loads `*_reference.csv`, asserts unique dev ids, and reports class balance and pair counts.
+3. **$\mathbb{Z}_2$-equivariant model definition** — `EquivariantDiCoHead`, NLI-logit label-order detection, masked CLS+mean pooling, directional decomposition, and an equivariance sanity test.
+4. **5-fold neural CV pipeline** — unique-pair weighting, grouped folds by `pair_id`, LLRD + `3x` head LR, weighted CE with label smoothing, auxiliary binary entailment BCE, and R-Drop; in-fold composite checkpoint selection.
+5. **Symmetric lexical + XGBoost** — TF-IDF (char `2..5` + word `1..2`) and 23 structural features with `NEGATIVE_OTHER` reverse augmentation and symmetric test-time averaging.
+6. **Train ensemble members** — `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli`, `cross-encoder/nli-roberta-base`, `answerdotai/ModernBERT-base`, and the lexical/XGBoost model.
+7. **OOF-only calibration, SLSQP blend & scoring** — per-model temperatures, simplex weights, symmetric offsets (`b_FWD == b_BWD`), then one application to dev and official scoring.
+8. **Error analysis & confusion matrix** — per-label report, heatmap, top confusions, and qualitative failure examples.
+
 ### Reproducing the Improved Pipeline (CLI)
 
-Run unit tests (no model download required):
+Run unit tests (no model download required; 21 tests pass):
 
 ```powershell
 python -m pytest tests/
@@ -244,7 +320,31 @@ python -m models.ensemble --run_dirs experiments/cv5_eq_deberta_v3_base_nli expe
 python -m models.error_analysis --predictions experiments/ens_cv5_slsqp_check/dev_predictions.csv --out experiments/ens_cv5_slsqp_check/error_analysis.md
 ```
 
-*(Use `--precision fp32` on T4 GPUs or CPU. Full error analysis reports are stored in `experiments/ens_cv5_slsqp_check/error_analysis.md` and `experiments/abl_v4_eq_deberta_v3_base_nli/error_analysis.md`.)*
+The same CLI also produced the exploratory ensemble runs in `experiments/`:
+
+```powershell
+# OOF-calibrated logit blend (DeBERTa-NLI + RoBERTa-NLI + ModernBERT + lexical)
+python -m models.ensemble --run_dirs experiments/cv5_eq_deberta_v3_base_nli experiments/cv5_eq_roberta_base_nli experiments/cv5_eq_modernbert_base experiments/lexical_sym_cv5_seed42 --calibrate_oof --mode logits --out_dir experiments/ens_cv5_3arch
+
+# Two-model NLI + lexical blends (probs and logits)
+python -m models.ensemble --run_dirs experiments/cv5_eq_deberta_v3_base_nli experiments/cv5_eq_roberta_base_nli experiments/lexical_sym_cv5_seed42 --calibrate_oof --mode probs --out_dir experiments/ens_cv5_nli2_lex
+python -m models.ensemble --run_dirs experiments/cv5_eq_deberta_v3_base_nli experiments/cv5_eq_roberta_base_nli experiments/lexical_sym_cv5_seed42 --calibrate_oof --mode logits --out_dir experiments/ens_cv5_nli2_lex_lbfgs
+
+# Diverse 4-neural + lexical blend including tasksource-nli
+python -m models.ensemble --run_dirs experiments/cv5_eq_deberta_v3_base_nli experiments/cv5_eq_tasksource_nli experiments/cv5_eq_roberta_base_nli experiments/cv5_eq_modernbert_base experiments/lexical_sym_cv5_seed42 --calibrate_oof --mode probs --out_dir experiments/ens_cv5_diverse_oof_cal
+
+# Single-model calibration of the best 5-fold DeBERTa-NLI model
+python -m models.ensemble --run_dirs experiments/cv5_eq_deberta_v3_base_nli --calibrate_oof --mode logits --out_dir experiments/cal_cv5_deberta_nli
+```
+
+To refresh the final submission copy and its verification scores from the root:
+
+```powershell
+Copy-Item experiments\ens_cv5_slsqp_check\dev_predictions.csv dev_predictions.csv
+.\starter_kit\dicoNLI\Scripts\python.exe -m evaluation_functions --gold final_data/dev/dico_nli_dev_track1_reference.csv --predictions dev_predictions.csv --output-dir results/check
+```
+
+*(Use `--precision fp32` on T4 GPUs or CPU. Full error analysis reports are stored in `experiments/ens_cv5_slsqp_check/error_analysis.md`, `experiments/ens_cv5_diverse_oof_cal/error_analysis.md`, and `experiments/abl_v4_eq_deberta_v3_base_nli/error_analysis.md`.)*
 
 ## Google Colab notebook (recommended for prototyping)
 
@@ -390,13 +490,36 @@ display(pd.read_csv('experiments/experiment_log.csv'))
 | Entry point | Output |
 | :--- | :--- |
 | `baselines/run_baseline.py` | `experiments/baselines/<system>_seed<seed>/dev_predictions.csv`, `scores/` |
+| `models/train_lexical_gbdt.py` | `--out_dir/dev_logits.npz`, `oof_logits.npz`, `dev_predictions.csv`, `scores/` |
 | `models/train_deberta.py` | `--out_dir/config.json`, `dev_predictions.csv`, `scores/` |
+| `models/train_diconli.py` | `--out_dir/config.json`, `dev_logits.npz`, `oof_logits.npz` (5-fold), `dev_predictions.csv`, `history*.csv`, `scores/` |
+| `models/ensemble.py` | `--out_dir/ensemble_config.json`, `dev_predictions.csv`, `scores/` |
+| `models/error_analysis.py` | `--out` Markdown report (per-label metrics, confusion matrix, qualitative failures) |
 | `notebooks/DiCoNLI_DeBERTa_Colab.ipynb` | `MyDrive/SemEval-2027-Task-2-DiCo-NLI/experiments/deberta_<method>_track1_seed<seed>[_lam<lam>]/` with `history.csv`, `dev_predictions.csv`, `scores/`, plots, `best_model.pt`, `notebook_config.json`, `run_summary.md` |
-| `--save_model` | `--out_dir/model.pt` (best dev HardCons epoch) |
-| Both scripts and the notebook | one row appended to `experiments/experiment_log.csv` (the Drive copy when using the notebook) |
+| `notebooks/DiCoNLI_Improved_Colab.ipynb` | Executed Kaggle artifacts recorded in `experiments/experiment_log.csv` (`kaggle_nb_*` rows) and `docs/images/DiCoNLI_Improved_Colab/confusion_matrix.png` |
+| `notebooks/DiCoNLI_Complete_Pipeline.ipynb` | End-to-end equivalent of the `ens_cv5_slsqp_check` CLI workflow (writes run dirs, ensemble config, scores, confusion matrix, error analysis) |
+| `--save_model` | `--out_dir/model.pt` (best dev HardCons epoch for `train_deberta.py`) |
+| Both baseline/DeBERTa scripts and the Colab notebook | one row appended to `experiments/experiment_log.csv` (the Drive copy when using the notebook) |
 
 `dev_predictions.csv` always has exactly `instance_id,label`, with no duplicate
-ids.
+ids. The root `dev_predictions.csv` is the final selected Track 1 dev prediction
+file (`ens_cv5_slsqp_check`), and `results/check/` contains its official score
+report.
+
+## Key artifacts map
+
+| Path | Content |
+| :--- | :--- |
+| `FINAL_REPORT.md` | Consolidated final project report: methodology, all experiments, final metrics, error analysis, reproducibility, and limitations |
+| `README.md` | This guide |
+| `final_data/README.md` | Official data description plus Track 1 project usage notes |
+| `trial_data/README.md` | Trial data description plus baseline summary and project smoke-test notes |
+| `evaluation_functions/README.md` | Official scorer documentation plus project scoring integration notes |
+| `starter_kit/README.md` | Starter kit guide plus workspace/runtime integration notes |
+| `docs/images/` | Saved training-curve and confusion-matrix figures |
+| `experiments/` | All run configs, histories, logits, predictions, score reports, and error analyses |
+| `results/check/` | Official scores for the final root `dev_predictions.csv` |
+| `tests/` | Unit tests for data loading, equivariance, masking/consistency losses, ensemble symmetry, and output format (21 passing) |
 
 ## Individual contributions
 

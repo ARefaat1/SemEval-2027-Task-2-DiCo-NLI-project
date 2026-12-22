@@ -335,3 +335,31 @@ for f in results/smoke/*track*/predictions_*_official_scores/scores.txt; do
   cat "$f"
 done
 ```
+
+---
+
+## Project Workspace Integration Notes
+
+The team's Track 1 competition system lives at the repository root and does not
+modify this starter kit. It uses the same `final_data/` CSV schema, prediction
+format (`instance_id,label`), and `evaluation_functions/` scorer. Key differences
+from the starter-kit flow:
+
+- The project's runtime environment on this workspace is the pre-created
+  environment at `starter_kit/dicoNLI/`; from the repository root project scripts
+  are invoked as modules, e.g.
+  `.\starter_kit\dicoNLI\Scripts\python.exe -m models.train_diconli ...`.
+- Project code adds a $\mathbb{Z}_2$-equivariant dual-direction cross-encoder
+  (`models/equivariant_nli.py`, `models/train_diconli.py`), a symmetric lexical +
+  XGBoost model (`models/train_lexical_gbdt.py`), OOF-only calibration and
+  ensembling (`models/ensemble.py`), and error analysis
+  (`models/error_analysis.py`).
+- The best Track 1 dev system is `ens_cv5_slsqp_check`: Accuracy `0.8667`,
+  Weighted F1 `0.8639`, Macro F1 `0.8435`, SoftCons `0.9603`, HardCons `0.9134`.
+  Final predictions are at `dev_predictions.csv` (root) and scores at
+  `results/check/`.
+- Unit tests are in `tests/` (21 passing) and run with
+  `.\starter_kit\dicoNLI\Scripts\python.exe -m pytest tests/`.
+
+See the root `README.md` and `FINAL_REPORT.md` for the complete system
+documentation, experiment catalog, and results.

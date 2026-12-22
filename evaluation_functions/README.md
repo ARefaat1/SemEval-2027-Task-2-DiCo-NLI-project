@@ -114,3 +114,41 @@ include:
 - `templates.py`: minimal prediction-template generation.
 - `aggregation.py`: optional cross-track macro-average helpers.
 - `cli.py`: command-line and CodaBench entry point.
+
+## Project Scoring Integration
+
+All project trainers (`baselines/run_baseline.py`, `models/train_deberta.py`,
+`models/train_diconli.py`, `models/ensemble.py`) and notebooks score Track 1 dev
+predictions with this package, writing `scores/scores.json` and
+`scores/scores.txt` inside each run directory. Metric semantics used throughout
+the project:
+
+- `weighted_f1`: official headline classification score over all four labels.
+- `soft_cons`: fraction of reversible pairs whose directionally-mapped prediction
+  distributions/top labels are compatible under `REV_PERM`.
+- `hard_cons`: fraction of reversible pairs where both rows are predicted
+  correctly with consistent direction.
+
+For the final selected model (`ens_cv5_slsqp_check`), the root
+`dev_predictions.csv` was scored against
+`final_data/dev/dico_nli_dev_track1_reference.csv` with:
+
+```powershell
+.\starter_kit\dicoNLI\Scripts\python.exe -m evaluation_functions `
+  --gold final_data/dev/dico_nli_dev_track1_reference.csv `
+  --predictions dev_predictions.csv `
+  --output-dir results/check
+```
+
+Output (`results/check/scores.txt`):
+
+```text
+weighted_f1: 0.863936163838
+soft_cons: 0.960288808664
+hard_cons: 0.913357400722
+```
+
+Additional diagnostics in `results/check/scores.json`: Macro F1 `0.8435`,
+Accuracy `0.8667` (572/660), 277 reversible pairs, 266 soft-consistent pairs, and
+253 hard-correct pairs. The same score report exists at
+`experiments/ens_cv5_slsqp_check/scores/`.

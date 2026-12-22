@@ -29,3 +29,29 @@ Track definitions:
 ## Baselines
 
 `baselines/random/` and `baselines/majority/` contain naive participant submission files and scorer outputs. `baselines/baseline_summary.json` summarizes weighted F1, SoftCons, and HardCons for each track.
+
+### Trial Baseline Summary (seed 2027)
+
+| System | Track | Instances | Weighted F1 | SoftCons | HardCons |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| `majority` | 1 | 797 | 0.1498 | 0.0000 | 0.0000 |
+| `majority` | 2 | 797 | 0.1498 | 0.0000 | 0.0000 |
+| `majority` | 3 | 797 | 0.1498 | 0.0000 | 0.0000 |
+| `majority` | 4 | 4,782 | 0.1498 | 0.0000 | 0.0000 |
+| `random` | 1 | 797 | 0.2696 | 0.2083 | 0.0774 |
+| `random` | 2 | 797 | 0.2549 | 0.2440 | 0.0952 |
+| `random` | 3 | 797 | 0.2257 | 0.2054 | 0.0625 |
+| `random` | 4 | 4,782 | 0.2542 | 0.1855 | 0.0605 |
+
+## Project Usage Notes
+
+The team's Track 1 system is trained and evaluated on `final_data/`, **not** on
+`trial_data/`. The trial bundle is used only as an optional smoke-test input to
+verify environment/setup and starter-kit plumbing. The project's main baselines
+on final Track 1 dev are implemented in `baselines/run_baseline.py`
+(`majority_seed42`: Weighted F1 `0.1287`, SoftCons `0.0000`, HardCons `0.0000`;
+`tfidf_pair_lr_seed42`: Weighted F1 `0.5495`, SoftCons `0.8339`, HardCons `0.5776`)
+and recorded under `experiments/baselines/`.
+
+See `FINAL_REPORT.md` in the repository root for the full experiment summary and
+final result.
