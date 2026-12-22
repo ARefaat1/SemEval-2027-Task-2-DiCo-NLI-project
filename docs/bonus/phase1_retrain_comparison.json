@@ -1,0 +1,125 @@
+{
+  "generated_at_utc": "2026-12-22T01:14:48.987371+00:00",
+  "torch_version": "2.6.0+cu126",
+  "cuda_device": "NVIDIA GeForce RTX 3060 Laptop GPU",
+  "base_runs": [
+    {
+      "run": "cv5_eq_deberta_v3_base_nli",
+      "model_name": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
+      "max_sample_logit_diff": 0.007877,
+      "recorded": {
+        "weighted_f1": 0.8556268559435715,
+        "macro_f1": 0.8331136717588331,
+        "accuracy": 0.8515151515151516,
+        "soft_cons": 0.9061371841155235,
+        "hard_cons": 0.8772563176895307
+      },
+      "retrained": {
+        "weighted_f1": 0.8568296805007541,
+        "macro_f1": 0.835500514220147,
+        "accuracy": 0.853030303030303,
+        "soft_cons": 0.9097472924187726,
+        "hard_cons": 0.8772563176895307
+      },
+      "delta": {
+        "weighted_f1": 0.001203,
+        "macro_f1": 0.002387,
+        "accuracy": 0.001515,
+        "soft_cons": 0.00361,
+        "hard_cons": 0.0
+      }
+    },
+    {
+      "run": "cv5_eq_roberta_base_nli",
+      "model_name": "cross-encoder/nli-roberta-base",
+      "max_sample_logit_diff": 0.017142,
+      "recorded": {
+        "weighted_f1": 0.8191267936161105,
+        "macro_f1": 0.7971902142285909,
+        "accuracy": 0.8181818181818182,
+        "soft_cons": 0.9205776173285198,
+        "hard_cons": 0.851985559566787
+      },
+      "retrained": {
+        "weighted_f1": 0.817764814839072,
+        "macro_f1": 0.7947819983809401,
+        "accuracy": 0.8166666666666667,
+        "soft_cons": 0.9169675090252708,
+        "hard_cons": 0.851985559566787
+      },
+      "delta": {
+        "weighted_f1": -0.001362,
+        "macro_f1": -0.002408,
+        "accuracy": -0.001515,
+        "soft_cons": -0.00361,
+        "hard_cons": 0.0
+      }
+    },
+    {
+      "run": "cv5_eq_modernbert_base",
+      "model_name": "answerdotai/ModernBERT-base",
+      "max_sample_logit_diff": 0.038979,
+      "recorded": {
+        "weighted_f1": 0.7821033906412173,
+        "macro_f1": 0.7562429768476433,
+        "accuracy": 0.7818181818181819,
+        "soft_cons": 0.9169675090252708,
+        "hard_cons": 0.8267148014440433
+      },
+      "retrained": {
+        "weighted_f1": 0.7846683847793898,
+        "macro_f1": 0.7599884132285418,
+        "accuracy": 0.7833333333333333,
+        "soft_cons": 0.9133574007220217,
+        "hard_cons": 0.8231046931407943
+      },
+      "delta": {
+        "weighted_f1": 0.002565,
+        "macro_f1": 0.003745,
+        "accuracy": 0.001515,
+        "soft_cons": -0.00361,
+        "hard_cons": -0.00361
+      }
+    }
+  ],
+  "ensemble": {
+    "run": "ens_cv5_slsqp_check",
+    "calibration_source": "recorded (no recalibration on dev)",
+    "mode": "probs",
+    "weights": [
+      0.4701942497807722,
+      0.35357563974240613,
+      0.17623011047682163
+    ],
+    "temperatures": [
+      1.3875817724486865,
+      1.4101378985528186,
+      1.1529368850236923
+    ],
+    "b_eq": 0.30000000000000004,
+    "b_neg": -0.5,
+    "lexical_dropped_weight": 1.3010426069826053e-17,
+    "lexical_drop_recorded_pred_changes": "0/660",
+    "recorded": {
+      "weighted_f1": 0.8639361638382715,
+      "macro_f1": 0.8435256931672687,
+      "accuracy": 0.8666666666666667,
+      "soft_cons": 0.9602888086642599,
+      "hard_cons": 0.9133574007220217
+    },
+    "retrained": {
+      "accuracy": 0.8621212121212121,
+      "weighted_f1": 0.8607395309220868,
+      "macro_f1": 0.8386056418937811,
+      "soft_cons": 0.9458483754512635,
+      "hard_cons": 0.9061371841155235
+    },
+    "delta": {
+      "weighted_f1": -0.003197,
+      "macro_f1": -0.00492,
+      "accuracy": -0.004545,
+      "soft_cons": -0.01444,
+      "hard_cons": -0.00722
+    }
+  }
+}

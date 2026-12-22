@@ -1,0 +1,21 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+COPY deploy/docker/requirements-worker.txt /tmp/requirements-worker.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-worker.txt
+
+COPY deploy/__init__.py /app/deploy/__init__.py
+COPY deploy/common/__init__.py deploy/common/db.py /app/deploy/common/
+COPY deploy/worker_service /app/deploy/worker_service
+
+RUN useradd --create-home --shell /bin/bash appuser && \
+    chown -R appuser:appuser /app
+USER appuser
+
+EXPOSE 8005
+CMD ["python", "-m", "deploy.worker_service.worker"]

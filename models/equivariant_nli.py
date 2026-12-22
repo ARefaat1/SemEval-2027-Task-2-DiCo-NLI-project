@@ -206,6 +206,7 @@ class EquivariantDiCoCrossEncoder(nn.Module):
         dropout: float = 0.15,
         multi_sample_dropout: int = 5,
         gradient_checkpointing: bool = False,
+        load_pretrained_backbone: bool = True,
     ) -> None:
         super().__init__()
         from transformers import AutoConfig, AutoModel, AutoModelForSequenceClassification
@@ -217,12 +218,18 @@ class EquivariantDiCoCrossEncoder(nn.Module):
 
         if self.has_nli_head:
             config.output_hidden_states = True
-            self.backbone = AutoModelForSequenceClassification.from_pretrained(
-                model_name, config=config
-            )
+            if load_pretrained_backbone:
+                self.backbone = AutoModelForSequenceClassification.from_pretrained(
+                    model_name, config=config
+                )
+            else:
+                self.backbone = AutoModelForSequenceClassification.from_config(config)
             self.encoder_prefix = "backbone"
         else:
-            self.backbone = AutoModel.from_pretrained(model_name, config=config)
+            if load_pretrained_backbone:
+                self.backbone = AutoModel.from_pretrained(model_name, config=config)
+            else:
+                self.backbone = AutoModel.from_config(config)
             self.encoder_prefix = "backbone"
 
         if gradient_checkpointing and hasattr(self.backbone, "gradient_checkpointing_enable"):

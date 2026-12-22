@@ -1,0 +1,28 @@
+{
+  "run_dirs": [
+    "experiments/retrain_cv5_eq_deberta_v3_base_nli",
+    "experiments/retrain_cv5_eq_roberta_base_nli",
+    "experiments/retrain_cv5_eq_modernbert_base"
+  ],
+  "mode": "probs",
+  "weights": [
+    0.4701942497807722,
+    0.35357563974240613,
+    0.17623011047682163
+  ],
+  "temperatures": [
+    1.3875817724486865,
+    1.4101378985528186,
+    1.1529368850236923
+  ],
+  "b_eq": 0.30000000000000004,
+  "b_neg": -0.5,
+  "calibration_note": "Copied from experiments/ens_cv5_slsqp_check/ensemble_config.json; lexical weight 1.30e-17 treated as 0 (0/660 dev prediction changes).",
+  "dev_metrics": {
+    "accuracy": 0.8621212121212121,
+    "weighted_f1": 0.8607395309220868,
+    "macro_f1": 0.8386056418937811,
+    "soft_cons": 0.9458483754512635,
+    "hard_cons": 0.9061371841155235
+  }
+}

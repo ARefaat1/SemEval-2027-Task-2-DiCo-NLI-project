@@ -1,0 +1,29 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HF_HOME=/hf_cache
+
+WORKDIR /app
+
+# Install CPU-only PyTorch wheel to keep image small for Codespaces storage quota
+RUN pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+
+COPY deploy/docker/requirements-shard.txt /tmp/requirements-shard.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-shard.txt
+
+COPY common/__init__.py common/data.py /app/common/
+COPY models/equivariant_nli.py /app/models/equivariant_nli.py
+RUN touch /app/models/__init__.py
+COPY deploy/__init__.py /app/deploy/__init__.py
+COPY deploy/common/__init__.py deploy/common/config.py /app/deploy/common/
+COPY deploy/shard_service /app/deploy/shard_service
+COPY docs/bonus/weights_manifest.json /app/docs/bonus/weights_manifest.json
+
+RUN useradd --create-home --shell /bin/bash appuser && \
+    mkdir -p /hf_cache && chown -R appuser:appuser /app /hf_cache
+USER appuser
+
+EXPOSE 8001
+CMD ["sh", "-c", "uvicorn deploy.shard_service.app:app --host 0.0.0.0 --port ${SHARD_PORT:-8001} --workers 1"]

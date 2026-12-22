@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TagTree — DiCo-NLI Tag-Taxonomy Cleanup Prototype</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">TT</div>
+      <div>
+        <h1>TagTree</h1>
+        <p class="subtitle">Tag-Taxonomy Cleanup Prototype · Powered by <code>ens_cv5_slsqp_check</code> (DiCo-NLI)</p>
+      </div>
+    </div>
+    <div class="api-key-box">
+      <label for="apiKey">API Key</label>
+      <input id="apiKey" type="password" placeholder="Enter TAGTREE_API_KEY" autocomplete="off" />
+      <button id="checkStatusBtn" type="button" class="btn secondary">Check Status</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="statusBar" class="card status-bar">
+      <div class="status-row">
+        <span class="pill neutral" id="overallMode">Status: Not checked</span>
+        <span class="pill neutral" id="shardDeberta">DeBERTa ×5: —</span>
+        <span class="pill neutral" id="shardRoberta">RoBERTa ×5: —</span>
+        <span class="pill neutral" id="shardModernbert">ModernBERT ×5: —</span>
+        <span class="pill neutral" id="infraStatus">Redis / Postgres: —</span>
+      </div>
+      <p class="hint">Development prototype running inside GitHub Codespaces (private port). Enter the API key from your local <code>.env</code>.</p>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h2>1. Single Tag-Pair Cleanup</h2>
+        <p class="desc">Compare two photo/asset tags to decide whether to merge synonyms, link parent/child, or keep separate.</p>
+
+        <div class="presets">
+          <span>Presets:</span>
+          <button type="button" class="chip" data-a="Gray cat" data-b="A cat">Gray cat / A cat</button>
+          <button type="button" class="chip" data-a="dressed in" data-b="wearing">dressed in / wearing</button>
+          <button type="button" class="chip" data-a="the window" data-b="at a window">the window / at a window</button>
+          <button type="button" class="chip" data-a="into the camera" data-b="at the camera">into the camera / at the camera</button>
+        </div>
+
+        <form id="singleForm" class="form">
+          <div class="field-row">
+            <div class="field">
+              <label for="tagA">Tag A (text1)</label>
+              <input id="tagA" type="text" maxlength="256" required placeholder="e.g. Gray cat" value="Gray cat" />
+            </div>
+            <div class="field">
+              <label for="tagB">Tag B (text2)</label>
+              <input id="tagB" type="text" maxlength="256" required placeholder="e.g. A cat" value="A cat" />
+            </div>
+          </div>
+          <div class="actions-row">
+            <label class="checkbox">
+              <input id="bypassCache" type="checkbox" />
+              Bypass Redis cache (measure live inference)
+            </label>
+            <button type="submit" class="btn primary" id="classifyBtn">Classify Pair</button>
+          </div>
+        </form>
+
+        <div id="degradedBanner" class="banner warning hidden">
+          <strong>DEGRADED MODE (TF-IDF Fallback):</strong>
+          <span id="degradedReason"></span>
+        </div>
+
+        <div id="singleError" class="banner error hidden"></div>
+
+        <div id="singleResult" class="result hidden">
+          <div class="result-header">
+            <div>
+              <div class="action-badge" id="resAction"></div>
+              <div class="action-summary" id="resSummary"></div>
+            </div>
+            <div class="label-box">
+              <span class="label-name" id="resLabel"></span>
+              <span class="confidence" id="resConf"></span>
+            </div>
+          </div>
+          <div class="meta-row" id="resMeta"></div>
+          <div class="prob-bars" id="resProbs"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>2. Bulk Tag-Cleanup Job (Async Queue)</h2>
+        <p class="desc">Submit one <code>Tag A | Tag B</code> pair per line (max 50). Enqueued in Redis, processed by the worker via Nginx, saved to Postgres.</p>
+
+        <form id="batchForm" class="form">
+          <textarea id="batchInput" rows="6">Gray cat | A cat
+dressed in | wearing
+on a swing | seated upon a swing
+into the camera | at the camera
+immersed in water | in water</textarea>
+          <div class="actions-row">
+            <span class="hint" id="jobHint">Ready to enqueue.</span>
+            <button type="submit" class="btn primary" id="batchBtn">Submit Bulk Job</button>
+          </div>
+        </form>
+
+        <div id="batchError" class="banner error hidden"></div>
+        <div id="jobStatusBox" class="job-box hidden">
+          <div class="job-meta" id="jobMeta"></div>
+          <div class="table-wrap">
+            <table id="jobTable">
+              <thead>
+                <tr>
+                  <th>Tag A</th>
+                  <th>Tag B</th>
+                  <th>Action</th>
+                  <th>Label</th>
+                  <th>Mode</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    TagTree Prototype · SemEval-2027 Task 2 DiCo-NLI · Research / Non-Commercial Prototype (Codespaces)
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

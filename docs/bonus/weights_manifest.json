@@ -1,0 +1,249 @@
+{
+  "generated_at_utc": "2026-12-22T01:14:48.986744+00:00",
+  "ensemble": "ens_cv5_slsqp_check",
+  "num_checkpoints": 15,
+  "total_size_bytes": 9328310410,
+  "total_size_gb": 8.688,
+  "calibration": {
+    "mode": "probs",
+    "weights": {
+      "deberta": 0.4701942497807722,
+      "roberta": 0.35357563974240613,
+      "modernbert": 0.17623011047682163
+    },
+    "temperatures": {
+      "deberta": 1.3875817724486865,
+      "roberta": 1.4101378985528186,
+      "modernbert": 1.1529368850236923
+    },
+    "b_eq": 0.30000000000000004,
+    "b_neg": -0.5
+  },
+  "files": [
+    {
+      "backbone_key": "deberta",
+      "model_name": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
+      "fold": 1,
+      "local_path": "experiments/retrain_cv5_eq_deberta_v3_base_nli/model_fold1.pt",
+      "release_asset_name": "deberta_v3_base_nli_fold1.pt",
+      "size_bytes": 748818224,
+      "size_mb": 714.13,
+      "sha256": "afcc9450ab19f2cd345add12a97f23c300c8ff4df1796a8ef36fc1185baa30b8",
+      "num_params": 187186444,
+      "dtypes": [
+        "torch.float32"
+      ],
+      "load_verified": true
+    },
+    {
+      "backbone_key": "deberta",
+      "model_name": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
+      "fold": 2,
+      "local_path": "experiments/retrain_cv5_eq_deberta_v3_base_nli/model_fold2.pt",
+      "release_asset_name": "deberta_v3_base_nli_fold2.pt",
+      "size_bytes": 748818224,
+      "size_mb": 714.13,
+      "sha256": "a74e1686f9892cce54259447d56a9b7094ba3955f2648b9b709bb7f23b012db3",
+      "num_params": 187186444,
+      "dtypes": [
+        "torch.float32"
+      ],
+      "load_verified": true
+    },
+    {
+      "backbone_key": "deberta",
+      "model_name": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
+      "fold": 3,
+      "local_path": "experiments/retrain_cv5_eq_deberta_v3_base_nli/model_fold3.pt",
+      "release_asset_name": "deberta_v3_base_nli_fold3.pt",
+      "size_bytes": 748818224,
+      "size_mb": 714.13,
+      "sha256": "38bf25ee62fc128b80873e61291076bd4dae9c0979f30193c3540d11bb65aa2a",
+      "num_params": 187186444,
+      "dtypes": [
+        "torch.float32"
+      ],
+      "load_verified": true
+    },
+    {
+      "backbone_key": "deberta",
+      "model_name": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
+      "fold": 4,
+      "local_path": "experiments/retrain_cv5_eq_deberta_v3_base_nli/model_fold4.pt",
+      "release_asset_name": "deberta_v3_base_nli_fold4.pt",
+      "size_bytes": 748818224,
+      "size_mb": 714.13,
+      "sha256": "c2c138eacf5c7e5c6cc63a7811a5b295162dc611619f2532dab926a2feb8049a",
+      "num_params": 187186444,
+      "dtypes": [
+        "torch.float32"
+      ],
+      "load_verified": true
+    },
+    {
+      "backbone_key": "deberta",
+      "model_name": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
+      "fold": 5,
+      "local_path": "experiments/retrain_cv5_eq_deberta_v3_base_nli/model_fold5.pt",
+      "release_asset_name": "deberta_v3_base_nli_fold5.pt",
+      "size_bytes": 748818224,
+      "size_mb": 714.13,
+      "sha256": "1156c8a81b410b812b78cf0e7f38a54baaa46e3f3719ff44706440c7546025cc",
+      "num_params": 187186444,
+      "dtypes": [
+        "torch.float32"
+      ],
+      "load_verified": true
+    },
+    {
+      "backbone_key": "roberta",
+      "model_name": "cross-encoder/nli-roberta-base",
+      "fold": 1,
+      "local_path": "experiments/retrain_cv5_eq_roberta_base_nli/model_fold1.pt",
+      "release_asset_name": "roberta_base_nli_fold1.pt",
+      "size_bytes": 509711598,
+      "size_mb": 486.1,
+      "sha256": "14b6a57eca5cb6e1b389883d90bb411464da127ed6b72f7a565ee844cb8423bf",
+      "num_params": 127409932,
+      "dtypes": [
+        "torch.float32"
+      ],
+      "load_verified": true
+    },
+    {
+      "backbone_key": "roberta",
+      "model_name": "cross-encoder/nli-roberta-base",
+      "fold": 2,
+      "local_path": "experiments/retrain_cv5_eq_roberta_base_nli/model_fold2.pt",
+      "release_asset_name": "roberta_base_nli_fold2.pt",
+      "size_bytes": 509711598,
+      "size_mb": 486.1,
+      "sha256": "600c5307ec352e942c27a58a23f92cae2e723931fc0785881446b3379b803258",
+      "num_params": 127409932,
+      "dtypes": [
+        "torch.float32"
+      ],
+      "load_verified": true
+    },
+    {
+      "backbone_key": "roberta",
+      "model_name": "cross-encoder/nli-roberta-base",
+      "fold": 3,
+      "local_path": "experiments/retrain_cv5_eq_roberta_base_nli/model_fold3.pt",
+      "release_asset_name": "roberta_base_nli_fold3.pt",
+      "size_bytes": 509711598,
+      "size_mb": 486.1,
+      "sha256": "e9e01d68c15086314fa616a75e91bd08228ba8e597dd737bcbe4c20221071bdc",
+      "num_params": 127409932,
+      "dtypes": [
+        "torch.float32"
+      ],
+      "load_verified": true
+    },
+    {
+      "backbone_key": "roberta",
+      "model_name": "cross-encoder/nli-roberta-base",
+      "fold": 4,
+      "local_path": "experiments/retrain_cv5_eq_roberta_base_nli/model_fold4.pt",
+      "release_asset_name": "roberta_base_nli_fold4.pt",
+      "size_bytes": 509711598,
+      "size_mb": 486.1,
+      "sha256": "024c720fcb83fdcaf095805b422ced721f0e9902a4c0769302cd3ad3fc06dd29",
+      "num_params": 127409932,
+      "dtypes": [
+        "torch.float32"
+      ],
+      "load_verified": true
+    },
+    {
+      "backbone_key": "roberta",
+      "model_name": "cross-encoder/nli-roberta-base",
+      "fold": 5,
+      "local_path": "experiments/retrain_cv5_eq_roberta_base_nli/model_fold5.pt",
+      "release_asset_name": "roberta_base_nli_fold5.pt",
+      "size_bytes": 509711598,
+      "size_mb": 486.1,
+      "sha256": "02df6b8c2dff7812c70629fb86e89d8930fcdab6bfc92388c1bbd6e25dcf0fa2",
+      "num_params": 127409932,
+      "dtypes": [
+        "torch.float32"
+      ],
+      "load_verified": true
+    },
+    {
+      "backbone_key": "modernbert",
+      "model_name": "answerdotai/ModernBERT-base",
+      "fold": 1,
+      "local_path": "experiments/retrain_cv5_eq_modernbert_base/model_fold1.pt",
+      "release_asset_name": "modernbert_base_fold1.pt",
+      "size_bytes": 607132260,
+      "size_mb": 579.01,
+      "sha256": "59503721ee4343ae9a47067250513728766e4a75efbd6153bc38c8d0b47f8758",
+      "num_params": 151771653,
+      "dtypes": [
+        "torch.float32"
+      ],
+      "load_verified": true
+    },
+    {
+      "backbone_key": "modernbert",
+      "model_name": "answerdotai/ModernBERT-base",
+      "fold": 2,
+      "local_path": "experiments/retrain_cv5_eq_modernbert_base/model_fold2.pt",
+      "release_asset_name": "modernbert_base_fold2.pt",
+      "size_bytes": 607132260,
+      "size_mb": 579.01,
+      "sha256": "10bce476c98673cd29e069c45fd7b72db832f24b570c91afcfb314511ab3b858",
+      "num_params": 151771653,
+      "dtypes": [
+        "torch.float32"
+      ],
+      "load_verified": true
+    },
+    {
+      "backbone_key": "modernbert",
+      "model_name": "answerdotai/ModernBERT-base",
+      "fold": 3,
+      "local_path": "experiments/retrain_cv5_eq_modernbert_base/model_fold3.pt",
+      "release_asset_name": "modernbert_base_fold3.pt",
+      "size_bytes": 607132260,
+      "size_mb": 579.01,
+      "sha256": "b8c7b85270370c88a591cd7bd2bf9f6a56f113772c7eead5a60d022d51376169",
+      "num_params": 151771653,
+      "dtypes": [
+        "torch.float32"
+      ],
+      "load_verified": true
+    },
+    {
+      "backbone_key": "modernbert",
+      "model_name": "answerdotai/ModernBERT-base",
+      "fold": 4,
+      "local_path": "experiments/retrain_cv5_eq_modernbert_base/model_fold4.pt",
+      "release_asset_name": "modernbert_base_fold4.pt",
+      "size_bytes": 607132260,
+      "size_mb": 579.01,
+      "sha256": "3819bcfedf0f2722828d631abc76eaac967b943156f3f51d033a0227d12f5fa3",
+      "num_params": 151771653,
+      "dtypes": [
+        "torch.float32"
+      ],
+      "load_verified": true
+    },
+    {
+      "backbone_key": "modernbert",
+      "model_name": "answerdotai/ModernBERT-base",
+      "fold": 5,
+      "local_path": "experiments/retrain_cv5_eq_modernbert_base/model_fold5.pt",
+      "release_asset_name": "modernbert_base_fold5.pt",
+      "size_bytes": 607132260,
+      "size_mb": 579.01,
+      "sha256": "26857909b5b84c0d9e8c34486e4c8ebb0f216b28a0735faed9e58978f5211d0e",
+      "num_params": 151771653,
+      "dtypes": [
+        "torch.float32"
+      ],
+      "load_verified": true
+    }
+  ]
+}

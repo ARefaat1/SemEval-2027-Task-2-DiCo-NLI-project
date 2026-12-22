@@ -9,3 +9,16 @@ __pycache__/
 checkpoints/
 experiments/**/*.pt
 experiments/*.pt
+
+# Deployment secrets, downloaded weights, and runtime caches
+.env
+.env.*
+!.env.example
+deploy/.env
+deploy/.env.*
+!deploy/.env.example
+deploy/weights/
+deploy/fallback_cache/
+*.joblib
+*.pkl
+

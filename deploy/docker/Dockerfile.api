@@ -1,0 +1,25 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+COPY deploy/docker/requirements-api.txt /tmp/requirements-api.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-api.txt
+
+COPY deploy/__init__.py /app/deploy/__init__.py
+COPY deploy/common /app/deploy/common
+COPY deploy/api_service /app/deploy/api_service
+COPY final_data/train/dico_nli_train_track1_reference.csv /app/final_data/train/dico_nli_train_track1_reference.csv
+
+# Pre-fit the deterministic tfidf_pair_lr fallback artifact at build time (~1.5s)
+RUN python -c "from deploy.common.fallback import TfidfFallbackClassifier; TfidfFallbackClassifier('/app/final_data/train/dico_nli_train_track1_reference.csv', '/app/deploy/fallback_cache/tfidf_pair_lr_seed42.joblib', seed=42)"
+
+RUN useradd --create-home --shell /bin/bash appuser && \
+    chown -R appuser:appuser /app
+USER appuser
+
+EXPOSE 8000
+CMD ["uvicorn", "deploy.api_service.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
